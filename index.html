@@ -768,6 +768,7 @@ input[type=range].ds-rng::-moz-range-thumb{width:30px;height:30px;border-radius:
 .pl-chips{display:flex;gap:8px;margin:6px 0 4px;position:sticky;top:0;z-index:5;padding:6px 0;background:linear-gradient(var(--ds-bg,#13161b) 75%,transparent)}
 .pl-chip{flex:1;padding:10px 6px;border-radius:999px;background:#1a1f26;border:1px solid #2a313b;font:800 13px Manrope,system-ui,sans-serif;color:#a9b1bd;cursor:pointer}
 .pl-chip.on{background:linear-gradient(#f6c463,#e0a23c);color:#2b1c03;border-color:#f3b34a;box-shadow:0 6px 16px rgba(243,179,74,.25)}
+.sa-card .ds-seg button{padding:7px 0;font-size:12.5px}
 .pl-pane{display:none}.pl-pane.on{display:block}
 .pl-q{font-size:11px;font-weight:800;color:var(--ds-t3,#6f7886);letter-spacing:.08em;text-transform:uppercase;margin:12px 4px 10px}
 </style>
@@ -4245,6 +4246,43 @@ let _planTab=(()=>{try{return localStorage.getItem('ds_plantab')||'money'}catch(
 function setPlanTab(t){ _planTab=t; try{localStorage.setItem('ds_plantab',t)}catch(e){}
   document.querySelectorAll('#tab-plan [data-pt]').forEach(el=>el.classList.toggle('on',el.dataset.pt===t));
   const sc=document.getElementById('tab-plan'); if(sc&&sc.scrollTop) sc.scrollTop=0; window.scrollTo&&window.scrollTo(0,0); }
+// ── ВІДКЛАСТИ: ПДВ, амортизація, постійні платежі (26 робочих днів/міс.) ──
+let _saPer=(()=>{try{return localStorage.getItem('ds_saper')||'week'}catch(e){return 'week'}})();
+function setAsideCalc(from,to){
+  const s=state.settings, td=today(); if(to>td) to=td;
+  const o={from,to,days:0,dph:0,amort:0,km:0,inc:0,kmGuess:false,items:[]};
+  for(let d=from; d<=to; d=dateAddDays(d,1)){
+    const L=shiftDay(d), b=boltForDay(d), u=uberForDay(d);
+    if(!(b>0||u>0||(L&&L.km>0))) continue;
+    o.days++; o.inc+=b+u; o.dph+=dphForDay(d);
+    let km=L&&L.km>0?L.km:srcKmDay(d); if(!(L&&L.km>0)) o.kmGuess=true;
+    o.km+=km; o.amort+=(s.amort>0?km*s.amort:0);
+  }
+  (state.monthlyFixedCosts||[]).forEach(c=>{ if(c.amount>0) o.items.push({name:c.name,cat:catOf(c),month:c.amount,perDay:c.amount/26,sum:c.amount/26*o.days}); });
+  (state.weeklyFixedCosts||[]).forEach(c=>{ if(c.amount>0) o.items.push({name:c.name,cat:catOf(c),month:c.amount*4.33,perDay:c.amount/6,sum:c.amount/6*o.days,wk:true}); });
+  o.total=o.dph+o.amort+o.items.reduce((a,x)=>a+x.sum,0);
+  return o;
+}
+function setAsideHTML(){
+  const per=_saPer, td=today();
+  const from=per==='week'?getWeekRange()[0]:td.slice(0,8)+'01';
+  const A=setAsideCalc(from,td);
+  const dd=d=>d.slice(8)+'.'+d.slice(5,7);
+  const row=(ico,name,sub,v)=>`<div class="ds-li"><span class="ds-ico sm">${ico}</span><div class="t"><b>${name}</b><span>${sub}</span></div><div class="a">${fmt(Math.round(v))}</div></div>`;
+  return `<div class="ds-card ds-pad sa-card">
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px">
+      <div style="font-size:15px;font-weight:800">🐷 Відкласти</div>
+      <div class="ds-seg" style="margin:0;width:170px">${[['week','Тиждень'],['month','Місяць']].map(x=>`<button class="${per===x[0]?'on':''}" onclick="setSaPer('${x[0]}')">${x[1]}</button>`).join('')}</div>
+    </div>
+    <div style="font-size:11.5px;color:var(--ds-t3);font-weight:700">${dd(A.from)}–${dd(A.to)} · робочих днів: ${A.days}</div>
+    <div style="font-size:32px;font-weight:800;color:var(--gold);letter-spacing:-.02em;margin:2px 0 8px">${fmt(Math.round(A.total/10)*10)} <small style="font-size:14px;color:var(--ds-t3)">Kč</small></div>
+    ${row('🧾','ПДВ','21% з комісії Bolt',A.dph)}
+    ${row('🔧','Амортизація',`${fmt(Math.round(A.km))} км × ${state.settings.amort||0} Kč${A.kmGuess?' · є дні без запису км':''}`,A.amort)}
+    ${A.items.map(x=>row(CATS[x.cat].ico,x.name,`${fmt(x.wk?x.month/4.33:x.month)} Kč/${x.wk?'тиж':'міс'} · ${fmt(Math.round(x.perDay))} на роб. день`,x.sum)).join('')}
+    <div style="font-size:11px;color:var(--ds-t3);line-height:1.45;margin-top:8px">Платежі: сума на місяць ÷ 26 робочих днів × відпрацьовані дні.</div>
+  </div>`;
+}
+function setSaPer(p){ _saPer=p; try{localStorage.setItem('ds_saper',p)}catch(e){} const el=document.getElementById('setaside'); if(el) el.innerHTML=setAsideHTML(); }
 function renderPlan(){
   try{
     const M=planModel(); _planM=M;
@@ -4259,6 +4297,7 @@ function renderPlan(){
       <div class="pl-chips">${[['money','💰','Гроші'],['goals','🎯','Цілі'],['work','⚡','Робота']].map(c=>`<button class="pl-chip${PT===c[0]?' on':''}" data-pt="${c[0]}" onclick="setPlanTab('${c[0]}')">${c[1]} ${c[2]}</button>`).join('')}</div>
       <div class="pl-pane${PT==='money'?' on':''}" data-pt="money">
         <div class="pl-q">Чи вистачить на платежі · ${monthNameUk()}</div>
+        <div id="setaside">${setAsideHTML()}</div>
       <div class="ds-card ds-chart"><svg id="pl-chart" viewBox="0 0 400 230"></svg>
         <div class="ds-res"><div class="ds-inset"><small id="pl-l1">Після платежу</small><b id="pl-r1">—</b></div><div class="ds-inset"><small>Кінець місяця</small><b id="pl-r2">—</b></div></div>
       </div>
@@ -4280,7 +4319,6 @@ function renderPlan(){
         <div class="ds-presets">${presets.map(p=>`<button onclick="planDraw(${p[1]})">${p[0]}<br><span style="color:var(--ds-t3)">${fmt(p[1])}</span></button>`).join('')}</div>
       </div>
       ${goalRunHTML()}
-      ${kmPlanHTML()}
       </div>
       <div class="pl-pane${PT==='work'?' on':''}" data-pt="work">
         <div class="pl-q">Скільки я реально заробляю</div>
