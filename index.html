@@ -3682,9 +3682,12 @@ function saveOdometerBase(){
   if(!isNaN(v)&&v>0){state.settings.odometerBase=v;state.settings.odometerBaseDate=today();save();showToast('⚓ Базу одометра збережено');renderProfile();}
 }
 function odoNow(){
-  const s=state.settings, from=s.odometerBaseDate||'0000', log=state.shiftLog||{}; let driven=0;
-  for(const d in log){ if(d>=from&&log[d].km>0) driven+=log[d].km; }
-  return {driven:Math.round(driven), now:Math.round((s.odometerBase||0)+driven)};
+  const s=state.settings, base=s.odometerBase||0, log=state.shiftLog||{};
+  // точка відліку: останній старий запис одометра (якщо він більший за базу), інакше база
+  const last=(state.odometerLog||[]).filter(e=>e.km>base).sort((x,y)=>x.date.localeCompare(y.date)).pop();
+  let now=last?last.km:base; const after=last?last.date:null, from=s.odometerBaseDate||'0000';
+  for(const d in log){ if(log[d].km>0 && (after?d>after:d>=from)) now+=log[d].km; }
+  return {driven:Math.round(now-base), now:Math.round(now)};
 }
 function clearOdometerBase(){
   delete state.settings.odometerBase; delete state.settings.odometerBaseDate;save();showToast('Базу скинуто');renderProfile();
