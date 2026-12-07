@@ -769,6 +769,10 @@ input[type=range].ds-rng::-moz-range-thumb{width:30px;height:30px;border-radius:
 .pl-chip{flex:1;padding:10px 6px;border-radius:999px;background:#1a1f26;border:1px solid #2a313b;font:800 13px Manrope,system-ui,sans-serif;color:#a9b1bd;cursor:pointer}
 .pl-chip.on{background:linear-gradient(#f6c463,#e0a23c);color:#2b1c03;border-color:#f3b34a;box-shadow:0 6px 16px rgba(243,179,74,.25)}
 .sa-card .ds-seg button{padding:7px 0;font-size:12.5px}
+.sa-free{margin-top:12px;padding:12px 13px;border-radius:15px;background:linear-gradient(160deg,rgba(79,197,140,.16),rgba(79,197,140,.06));border:1px solid rgba(79,197,140,.3)}
+.sa-free span{font-size:13px;font-weight:800;color:#9fe3bf}.sa-free b{font-size:22px;font-weight:800;color:#4fc58c}
+.sa-free .sa-eq{font-size:11px;color:var(--ds-t3);font-weight:600;margin-top:4px;line-height:1.4}
+.sa-free.neg{background:linear-gradient(160deg,rgba(229,115,127,.16),rgba(229,115,127,.06));border-color:rgba(229,115,127,.35)}.sa-free.neg span{color:#f3b0b8}.sa-free.neg b{color:#e5737f}
 .pl-pane{display:none}.pl-pane.on{display:block}
 .pl-q{font-size:11px;font-weight:800;color:var(--ds-t3,#6f7886);letter-spacing:.08em;text-transform:uppercase;margin:12px 4px 10px}
 </style>
@@ -4250,17 +4254,19 @@ function setPlanTab(t){ _planTab=t; try{localStorage.setItem('ds_plantab',t)}cat
 let _saPer=(()=>{try{return localStorage.getItem('ds_saper')||'week'}catch(e){return 'week'}})();
 function setAsideCalc(from,to){
   const s=state.settings, td=today(); if(to>td) to=td;
-  const o={from,to,days:0,dph:0,amort:0,km:0,inc:0,kmGuess:false,items:[]};
+  const o={from,to,days:0,dph:0,amort:0,km:0,inc:0,fuel:0,exp:0,kmGuess:false,items:[]};
   for(let d=from; d<=to; d=dateAddDays(d,1)){
     const L=shiftDay(d), b=boltForDay(d), u=uberForDay(d);
     if(!(b>0||u>0||(L&&L.km>0))) continue;
     o.days++; o.inc+=b+u; o.dph+=dphForDay(d);
     let km=L&&L.km>0?L.km:srcKmDay(d); if(!(L&&L.km>0)) o.kmGuess=true;
-    o.km+=km; o.amort+=(s.amort>0?km*s.amort:0);
+    o.km+=km; o.amort+=(s.amort>0?km*s.amort:0); o.fuel+=calcVarCosts(km).fuel;
   }
+  o.exp=(state.oneTimeExpenses||[]).filter(e=>e.date>=from&&e.date<=to&&e.name!=='Корекція балансу').reduce((a,e)=>a+e.amount,0);
   (state.monthlyFixedCosts||[]).forEach(c=>{ if(c.amount>0) o.items.push({name:c.name,cat:catOf(c),month:c.amount,perDay:c.amount/26,sum:c.amount/26*o.days}); });
   (state.weeklyFixedCosts||[]).forEach(c=>{ if(c.amount>0) o.items.push({name:c.name,cat:catOf(c),month:c.amount*4.33,perDay:c.amount/6,sum:c.amount/6*o.days,wk:true}); });
   o.total=o.dph+o.amort+o.items.reduce((a,x)=>a+x.sum,0);
+  o.free=o.inc-o.fuel-o.exp-o.total;
   return o;
 }
 function setAsideHTML(){
@@ -4279,6 +4285,11 @@ function setAsideHTML(){
     ${row('🧾','ПДВ','21% з комісії Bolt',A.dph)}
     ${row('🔧','Амортизація',`${fmt(Math.round(A.km))} км × ${state.settings.amort||0} Kč${A.kmGuess?' · є дні без запису км':''}`,A.amort)}
     ${A.items.map(x=>row(CATS[x.cat].ico,x.name,`${fmt(x.wk?x.month/4.33:x.month)} Kč/${x.wk?'тиж':'міс'} · ${fmt(Math.round(x.perDay))} на роб. день`,x.sum)).join('')}
+    <div class="sa-free ${A.free<0?'neg':''}">
+      <div style="display:flex;justify-content:space-between;align-items:baseline"><span>${A.free<0?'Не вистачає':'Вільні гроші'}</span><b>${A.free<0?'−':''}${fmt(Math.abs(Math.round(A.free/10)*10))} Kč</b></div>
+      <div class="sa-eq">Дохід ${fmt(Math.round(A.inc))} − пальне ${fmt(Math.round(A.fuel))}${A.exp?` − разові витрати ${fmt(Math.round(A.exp))}`:''} − відкласти ${fmt(Math.round(A.total))}</div>
+      <div class="sa-eq">${A.free<0?'Цього періоду заробленого не вистачає, щоб покрити всі відкладення.':'Цю суму можна витратити на себе, нічого не зачепивши.'}</div>
+    </div>
     <div style="font-size:11px;color:var(--ds-t3);line-height:1.45;margin-top:8px">Платежі: сума на місяць ÷ 26 робочих днів × відпрацьовані дні.</div>
   </div>`;
 }
