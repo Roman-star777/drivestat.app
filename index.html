@@ -765,6 +765,11 @@ input[type=range].ds-rng::-moz-range-thumb{width:30px;height:30px;border-radius:
 .hchip.add{color:var(--mint)}
 .hlink{display:block;margin:2px auto 14px;background:none;border:none;color:var(--ds-t3);font:800 12.5px 'Manrope',sans-serif;padding:8px;cursor:pointer}
 .hero2 .q{font-size:13px;font-weight:700;color:var(--ds-t2);display:flex;justify-content:space-between;gap:8px}
+.pl-chips{display:flex;gap:8px;margin:6px 0 4px;position:sticky;top:0;z-index:5;padding:6px 0;background:linear-gradient(var(--ds-bg,#13161b) 75%,transparent)}
+.pl-chip{flex:1;padding:10px 6px;border-radius:999px;background:#1a1f26;border:1px solid #2a313b;font:800 13px Manrope,system-ui,sans-serif;color:#a9b1bd;cursor:pointer}
+.pl-chip.on{background:linear-gradient(#f6c463,#e0a23c);color:#2b1c03;border-color:#f3b34a;box-shadow:0 6px 16px rgba(243,179,74,.25)}
+.pl-pane{display:none}.pl-pane.on{display:block}
+.pl-q{font-size:11px;font-weight:800;color:var(--ds-t3,#6f7886);letter-spacing:.08em;text-transform:uppercase;margin:12px 4px 10px}
 </style>
 </head>
 <body>
@@ -4236,6 +4241,10 @@ function planOptsHTML(){
       <label class="tog"><input type="checkbox" ${st.rolloverEnabled?'checked':''} onchange="toggleRollover(this.checked)"><span class="tog-sl"></span></label>
     </div></div>`;
 }
+let _planTab=(()=>{try{return localStorage.getItem('ds_plantab')||'money'}catch(e){return 'money'}})();
+function setPlanTab(t){ _planTab=t; try{localStorage.setItem('ds_plantab',t)}catch(e){}
+  document.querySelectorAll('#tab-plan [data-pt]').forEach(el=>el.classList.toggle('on',el.dataset.pt===t));
+  const sc=document.getElementById('tab-plan'); if(sc&&sc.scrollTop) sc.scrollTop=0; window.scrollTo&&window.scrollTo(0,0); }
 function renderPlan(){
   try{
     const M=planModel(); _planM=M;
@@ -4245,8 +4254,24 @@ function renderPlan(){
     _planRate=Math.min(maxR,Math.max(0,_planRate));
     const presets=[['Мінімум',minR],['Середній',Math.round(M.avgNet)]].filter(p=>p[1]>=0&&p[1]<=maxR);
     const monthly=M.dueItems.slice().sort((a,b)=>a.d-b.d);
+    const PT=_planTab;
     document.getElementById('tab-plan').innerHTML=`
-      <div class="ds-sec" style="margin-top:6px"><h3>План місяця</h3><span>${monthNameUk()}</span></div>
+      <div class="pl-chips">${[['money','💰','Гроші'],['goals','🎯','Цілі'],['work','⚡','Робота']].map(c=>`<button class="pl-chip${PT===c[0]?' on':''}" data-pt="${c[0]}" onclick="setPlanTab('${c[0]}')">${c[1]} ${c[2]}</button>`).join('')}</div>
+      <div class="pl-pane${PT==='money'?' on':''}" data-pt="money">
+        <div class="pl-q">Чи вистачить на платежі · ${monthNameUk()}</div>
+      <div class="ds-card ds-chart"><svg id="pl-chart" viewBox="0 0 400 230"></svg>
+        <div class="ds-res"><div class="ds-inset"><small id="pl-l1">Після платежу</small><b id="pl-r1">—</b></div><div class="ds-inset"><small>Кінець місяця</small><b id="pl-r2">—</b></div></div>
+      </div>
+      ${planOptsHTML()}
+      <div class="ds-sec"><h3>Платежі місяця</h3><span>${monthly.filter(x=>!x.paid).length} з ${monthly.length} попереду</span></div>
+      <div class="ds-card">${monthly.length?monthly.map(x=>{
+        const k=catOf(x.c), left=x.d-M.dayNow;
+        const pill=x.paid?'<span class="ds-pill ok">✓</span>':`<span class="ds-pill warn">${left>0?left+' дн.':(left===0?'сьогодні':'прострочено')}</span>`;
+        return `<div class="ds-li"><span class="ds-ico sm">${CATS[k].ico}</span><div class="t"><b>${x.c.name}</b><span>${x.d}-го числа</span></div><div class="a">−${fmt(x.c.amount)}</div>${pill}</div>`;
+      }).join(''):'<div style="padding:22px;text-align:center;color:var(--ds-t3);font-size:13px;font-weight:600">Щомісячних витрат ще немає. Додай їх у вкладці «Гроші».</div>'}</div>
+      </div>
+      <div class="pl-pane${PT==='goals'?' on':''}" data-pt="goals">
+        <div class="pl-q">Скільки треба заробляти</div>
       <div class="ds-card ds-pad ds-slider">
         <div class="lbl">Денна ціль · чисті на день</div>
         <div class="row"><b id="pl-rate"></b><span id="pl-note"></span></div>
@@ -4254,19 +4279,13 @@ function renderPlan(){
         <input class="ds-rng" id="pl-rng" type="range" min="0" max="${maxR}" step="50" value="${_planRate}" oninput="planDraw(+this.value)">
         <div class="ds-presets">${presets.map(p=>`<button onclick="planDraw(${p[1]})">${p[0]}<br><span style="color:var(--ds-t3)">${fmt(p[1])}</span></button>`).join('')}</div>
       </div>
-      ${planOptsHTML()}
-      <div class="ds-card ds-chart"><svg id="pl-chart" viewBox="0 0 400 230"></svg>
-        <div class="ds-res"><div class="ds-inset"><small id="pl-l1">Після платежу</small><b id="pl-r1">—</b></div><div class="ds-inset"><small>Кінець місяця</small><b id="pl-r2">—</b></div></div>
-      </div>
       ${goalRunHTML()}
       ${kmPlanHTML()}
+      </div>
+      <div class="pl-pane${PT==='work'?' on':''}" data-pt="work">
+        <div class="pl-q">Скільки я реально заробляю</div>
       ${effCardHTML()}
-      <div class="ds-sec"><h3>Платежі місяця</h3><span>${monthly.filter(x=>!x.paid).length} з ${monthly.length} попереду</span></div>
-      <div class="ds-card">${monthly.length?monthly.map(x=>{
-        const k=catOf(x.c), left=x.d-M.dayNow;
-        const pill=x.paid?'<span class="ds-pill ok">✓</span>':`<span class="ds-pill warn">${left>0?left+' дн.':(left===0?'сьогодні':'прострочено')}</span>`;
-        return `<div class="ds-li"><span class="ds-ico sm">${CATS[k].ico}</span><div class="t"><b>${x.c.name}</b><span>${x.d}-го числа</span></div><div class="a">−${fmt(x.c.amount)}</div>${pill}</div>`;
-      }).join(''):'<div style="padding:22px;text-align:center;color:var(--ds-t3);font-size:13px;font-weight:600">Щомісячних витрат ще немає. Додай їх у вкладці «Гроші».</div>'}</div>`;
+      </div>`;
     planDraw(_planRate);
   }catch(err){
     document.getElementById('tab-plan').innerHTML=`<div style="padding:20px;color:#FF453A;font-size:12px;">Помилка плану: ${err.message}</div>`;
