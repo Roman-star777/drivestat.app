@@ -1754,7 +1754,7 @@ function repData(from,to){
     const km=fut?0:(L&&L.km>0?L.km:srcKmDay(d)), vc=calcVarCosts(km).total;
     const man=(state.oneTimeExpenses||[]).filter(e=>e.date===d).reduce((a,e)=>a+(e.amount||0),0);
     const dph=(!fut&&state.settings.dphEnabled)?dphFromNetto(inc):0;
-    const trips=fut?0:ordersForDay(d).length, hours=(L&&L.hours)||0;
+    const trips=fut?0:ordersForDay(d).length, hours=dayHours(d).h;
     days.push({d,inc,exp:vc+man+dph,fut});
     o.bolt+=bolt; o.uber+=uber; o.inc+=inc; o.exp+=vc+man+dph; o.km+=km; o.hours+=hours; o.trips+=trips; o.dph+=dph; o.vc+=vc;
     d=dateAddDays(d,1);
@@ -2231,6 +2231,7 @@ async function syncBolt(silent=false){
       const filtered=isAdmin() ? r.orders : (boltId ? r.orders.filter(o=>o.driver_uuid===boltId) : []);
       if(filtered.length>0) state.boltData.orders=filtered;
     }
+    persistAutoHours();
     state.lastSync=new Date().toLocaleTimeString('uk',{hour:'2-digit',minute:'2-digit'});
     save();
     if(!isUserTyping()) renderAll();
@@ -4385,6 +4386,31 @@ function updGoalBreakdown(v){ const el=document.getElementById('goal-bd'); if(el
 // ═══════════ ЗМІНИ: реальні км / години / заробіток → Kč на км і на годину ═══════════
 let _shiftOpen=false, _shiftDate=null, _kmPlan=(()=>{try{return JSON.parse(localStorage.getItem('ds_kmplan'))||{}}catch(e){return {}}})();
 function shiftDay(d){ return (state.shiftLog||{})[d]||null; }
+// години онлайн з Bolt: від першої пропозиції замовлення до останньої події дня
+function boltSpan(d){
+  let a=Infinity,b=0;
+  (state.boltData?.orders||[]).forEach(o=>{
+    const c=o.order_created_timestamp; if(!c||toPragueDate(c)!==d) return;
+    a=Math.min(a,c); b=Math.max(b,c);
+    if(o.order_status==='finished') b=Math.max(b,o.order_drop_off_timestamp||0,o.order_finished_timestamp||0);
+  });
+  if(!(b>a)) return null;
+  const f=ts=>new Date(ts*1000).toLocaleTimeString('uk',{hour:'2-digit',minute:'2-digit',timeZone:'Europe/Prague'});
+  return {h:Math.round((b-a)/360)/10, from:f(a), to:f(b)};
+}
+function dayHours(d){
+  const L=shiftDay(d); if(!L) return {h:0,auto:false};
+  if(L.hours>0) return {h:L.hours,auto:false};
+  if(L.autoH>0) return {h:L.autoH,auto:true};
+  const sp=boltSpan(d); return sp?{h:sp.h,auto:true}:{h:0,auto:false};
+}
+function fmtDH(d){ const x=dayHours(d); return x.h>0?`${x.auto?'≈':''}${x.h} год`:''; }
+// запам'ятати авто-години (Bolt віддає лише останні 30 днів)
+function persistAutoHours(){
+  const log=state.shiftLog||{}; let ch=false;
+  for(const d in log){ const L=log[d]; if(L.hours>0) continue; const sp=boltSpan(d); if(sp&&sp.h!==L.autoH){ L.autoH=sp.h; ch=true; } }
+  return ch;
+}
 function srcKmDay(d){
   return state.settings.boltKmEnabled
     ? ordersForDay(d).reduce((a,o)=>a+(o.ride_distance||0),0)/1000
@@ -4416,7 +4442,8 @@ function calcEfficiency(daysBack){
     const e=dayEarned(d); o.bolt+=boltForDay(d); o.uber+=uberForDay(d);
     const dph=s.dphEnabled?dphFromNetto(e):0, vc=calcVarCosts(L.km).total;
     o.days++; o.km+=L.km; o.earned+=e; o.dph+=dph; o.vc+=vc; o.net+=e-dph-vc;
-    if(L.hours>0){ o.hDays++; o.hours+=L.hours; o.hEarned+=e; o.hKm+=L.km; o.hNet=(o.hNet||0)+(e-dph-vc); }
+    const H=dayHours(d).h;
+    if(H>0){ o.hDays++; o.hours+=H; o.hEarned+=e; o.hKm+=L.km; o.hNet=(o.hNet||0)+(e-dph-vc); }
   });
   o.gKm=o.km>0?o.earned/o.km:0; o.nKm=o.km>0?o.net/o.km:0;
   o.gH=o.hours>0?o.hEarned/o.hours:0; o.nH=o.hours>0?(o.hNet||0)/o.hours:0;
@@ -4430,7 +4457,8 @@ function saveShift(){
   const u=parseFloat((document.getElementById('sh-u')?.value||'').replace(',','.'))||0;
   if(!(km>0)){ showToast('Введи кілометри за день'); return; }
   state.shiftLog=state.shiftLog||{};
-  const L={km}; if(h>0) L.hours=h;
+  const L={km}; const sp=boltSpan(d);
+  if(h>0){ if(sp&&Math.abs(h-sp.h)<0.05) L.autoH=sp.h; else L.hours=h; }
   state.shiftLog[d]=L;
   // дохід Uber — звичайний разовий дохід «Uber» (щоб він потрапив у всі розрахунки, ПДВ і статистику)
   const isUb=e=>e.id==='uber-'+d||(e.date===d&&/uber|убер/i.test(e.name||''));
@@ -4455,18 +4483,19 @@ function shiftCardHTML(){
       <div style="display:flex;align-items:center;gap:12px">
         <span class="ds-ico">🛣️</span>
         <div style="flex:1;min-width:0"><div style="font-size:15px;font-weight:800">Зміна сьогодні</div>
-        <div style="font-size:12px;color:var(--ds-t3);font-weight:600;margin-top:2px">${t0?`${fmt(t0.km)} км${t0.hours?` · ${t0.hours} год`:''}${uberForDay(today())?` · Uber ${fmt(uberForDay(today()))} Kč`:''}`:'Запиши км і години — порахую Kč на км'}</div></div>
+        <div style="font-size:12px;color:var(--ds-t3);font-weight:600;margin-top:2px">${t0?`${fmt(t0.km)} км${fmtDH(today())?` · ${fmtDH(today())}`:''}${uberForDay(today())?` · Uber ${fmt(uberForDay(today()))} Kč`:''}`:'Запиши км і години — порахую Kč на км'}</div></div>
         <button class="ds-btn" onclick="${t0?`editShift('${today()}')`:'toggleShift()'}">${t0?'Змінити':'Записати'}</button>
       </div></div>`;
   }
-  const bolt=boltForDay(d);
+  const bolt=boltForDay(d), sp=boltSpan(d), hv=L?.hours||sp?.h||'';
   return `<div class="ds-card ds-pad" style="margin-bottom:14px">
     <div style="font-size:15px;font-weight:800;margin-bottom:12px">🛣️ Запис зміни</div>
     <input class="add-inp" id="sh-date" type="date" value="${d}" style="width:100%;margin-bottom:10px" onchange="_shiftDate=this.value;renderAll()">
     <div style="display:flex;gap:9px;margin-bottom:10px">
       <input class="add-inp" id="sh-km" type="number" inputmode="decimal" placeholder="Км за день (всього)" value="${L?.km||''}" style="flex:1">
-      <input class="add-inp" id="sh-h" type="number" inputmode="decimal" placeholder="Годин" value="${L?.hours||''}" style="width:96px">
+      <input class="add-inp" id="sh-h" type="number" inputmode="decimal" placeholder="Годин" value="${hv}" style="width:96px">
     </div>
+    ${sp?`<div style="font-size:11.5px;color:var(--gold);font-weight:700;margin:-4px 0 10px">⏱ Години з Bolt: ${sp.from}–${sp.to} ≈ ${sp.h} год. Якщо був онлайн довше (Uber, очікування) — виправ.</div>`:''}
     <input class="add-inp" id="sh-u" type="number" inputmode="decimal" placeholder="Дохід з Uber за день, Kč (якщо був)" value="${uberForDay(d)||''}" style="width:100%;margin-bottom:10px">
     <div style="font-size:11.5px;line-height:1.45;color:var(--ds-t3);font-weight:600;margin-bottom:12px">Км — усі проїхані за день, разом з дорогою без пасажира. Дохід Bolt підтягується сам (за цей день: ${fmt(bolt)} Kč), вводь лише суму з Uber.${hasFuel?'':'<br><b style="color:var(--gold)">Увага:</b> у Профіль → Авто не вказані розхід і ціна пального, тому пальне поки рахується як 0.'}</div>
     <div style="display:flex;gap:9px"><button class="ds-btn" style="flex:1" onclick="saveShift()">Зберегти</button><button class="ds-btn ghost" onclick="toggleShift()">Скасувати</button></div>
@@ -4489,7 +4518,7 @@ function effCardHTML(){
       ${noFuel?'<div style="margin-top:8px;font-size:12px;font-weight:700;color:var(--gold)">⚠ Не вказані розхід і ціна пального (Профіль → Авто) — чисті на км завищені.</div>':''}
     </div>
     <div class="ds-card" style="margin-top:12px">${ds.map(d=>{const L=log[d],e=dayEarned(d),vc=calcVarCosts(L.km).total,dph=s.dphEnabled?dphFromNetto(e):0;
-      return `<div class="ds-li"><div class="t"><b>${d.slice(8)}.${d.slice(5,7)}</b><span>${fmt(L.km)} км${L.hours?` · ${L.hours} год`:''} · Bolt ${fmt(boltForDay(d))}${uberForDay(d)?` + Uber ${fmt(uberForDay(d))}`:''}</span></div><div class="a" style="color:var(--gold)">${((e-vc-dph)/L.km).toFixed(1)}<small style="font-size:10px"> Kč/км</small></div><button onclick="editShift('${d}')" style="background:none;border:none;color:var(--ds-t2);font-size:15px;padding:4px;cursor:pointer">✎</button><button onclick="delShift('${d}')" style="background:none;border:none;color:var(--ds-t3);font-size:15px;padding:4px;cursor:pointer">✕</button></div>`;}).join('')}</div>`;
+      return `<div class="ds-li"><div class="t"><b>${d.slice(8)}.${d.slice(5,7)}</b><span>${fmt(L.km)} км${fmtDH(d)?` · ${fmtDH(d)}`:''} · Bolt ${fmt(boltForDay(d))}${uberForDay(d)?` + Uber ${fmt(uberForDay(d))}`:''}</span></div><div class="a" style="color:var(--gold)">${((e-vc-dph)/L.km).toFixed(1)}<small style="font-size:10px"> Kč/км</small></div><button onclick="editShift('${d}')" style="background:none;border:none;color:var(--ds-t2);font-size:15px;padding:4px;cursor:pointer">✎</button><button onclick="delShift('${d}')" style="background:none;border:none;color:var(--ds-t3);font-size:15px;padding:4px;cursor:pointer">✕</button></div>`;}).join('')}</div>`;
 }
 // найкращі години доби за даними Bolt (середній заробіток за годину доби)
 function bestHours(){
@@ -4722,7 +4751,7 @@ function hTileInner(id,sz,D){
   }
   if(id==='shift'){
     const L0=shiftDay(today()), ub=uberForDay(today());
-    const line=L0?`${fmt(L0.km)} км${L0.hours?` · ${L0.hours} год`:''}${ub?` · Uber ${fmt(ub)}`:''}`:'Запиши км, години й дохід Uber';
+    const line=L0?`${fmt(L0.km)} км${fmtDH(today())?` · ${fmtDH(today())}`:''}${ub?` · Uber ${fmt(ub)}`:''}`:'Запиши км, години й дохід Uber';
     if(S) return `<div class="hcol"><div><small>ЗМІНА</small><b class="n" style="font-size:20px;margin-top:8px">${L0?fmt(L0.km)+' км':'Записати'}</b></div><em>${L0?'запис є · ✎':'+ зміна'}</em></div>`;
     if(W) return `<div class="hrow"><div style="min-width:0"><small>ЗМІНА СЬОГОДНІ</small><em style="margin-top:6px;font-size:13px;color:#fff">${line}</em></div><span class="hpill">${L0?'Змінити':'Записати'}</span></div>`;
     return `<div class="hcol"><div><small>ЗМІНА СЬОГОДНІ</small><em style="margin-top:8px;font-size:13px;color:#fff">${line}</em></div><div><span class="hpill">${L0?'Змінити':'Записати'}</span></div></div>`;
