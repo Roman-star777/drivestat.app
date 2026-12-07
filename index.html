@@ -4425,7 +4425,8 @@ function saveShift(){
   const L={km}; if(h>0) L.hours=h;
   state.shiftLog[d]=L;
   // дохід Uber — звичайний разовий дохід «Uber» (щоб він потрапив у всі розрахунки, ПДВ і статистику)
-  state.oneTimeIncome=(state.oneTimeIncome||[]).filter(e=>e.id!=='uber-'+d);
+  const isUb=e=>e.id==='uber-'+d||(e.date===d&&/uber|убер/i.test(e.name||''));
+  state.oneTimeIncome=(state.oneTimeIncome||[]).filter(e=>!isUb(e));
   if(u>0) state.oneTimeIncome.push({id:'uber-'+d,name:'Uber',amount:u,date:d}); _shiftOpen=false; _shiftDate=null; _gpC=null;
   save(); showToast('✓ Зміну записано'); renderAll();
 }
