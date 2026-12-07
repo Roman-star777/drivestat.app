@@ -1061,9 +1061,9 @@ const T = {
        fuelCons:"Витрата авто", fuelConsHint:"л / 100 км",
        amort:"Амортизація", amortHint:"Kč за км",
        kmSource:"Джерело кілометрів", boltGps:"Bolt GPS", odometer:"Одометр",
-       odomSection:"ОДОМЕТР", odomHint:"Вводь повний показник — додаток рахує пробіг",
+       odomSection:"ОДОМЕТР", odomHint:"Початковий показник — далі км з «Запису зміни»",
        basePoint:"⚓ БАЗОВА ТОЧКА (відпустка / нероб. поїздка)",
-       basePointHint:"Встанови якщо їздив не по роботі — кілометри до цієї точки не рахуються",
+       basePointHint:"Введи показник одометра на сьогодні. Пробіг далі рахується з км, які ти записуєш у зміні.",
        saveBtn:"✓ Зберегти", resetBtn:"× Скинути", activeBase:"Активна база",
        taxSection:"ПОДАТКИ", dph:"ДПГ (DPH)", incomeTax:"Податок з доходу",
        enabled:"Увімкнено", disabled:"Вимкнено", phOdoKm:"напр. 45230 км",
@@ -3593,7 +3593,7 @@ function renderProfileMain(){
     {id:'one-exp', ico:'🔴', ttl:'Разові витрати',  val:`-${fmt(oneTimeExpTotal)} Kč`, cnt:(state.oneTimeExpenses||[]).length, bg:'rgba(255,69,58,.07)',  bc:'rgba(255,69,58,.13)',  vc:'#FF453A'},
     {id:'taxes',   ico:'🧾', ttl:'Податки',          val:taxStatus,                    cnt:null,                                bg:'rgba(139,92,246,.09)', bc:'rgba(139,92,246,.18)', vc:'#A78BFA'},
     {id:'auto',    ico:'🚗', ttl:'Авто та пальне',   val:`${s.fuelPrice} Kč/л`,        cnt:null,                                bg:'rgba(255,196,0,.07)',  bc:'rgba(255,196,0,.15)',  vc:'#FFC400'},
-    ...((!s.boltKmEnabled)?[{id:'odometer',ico:'📍',ttl:`${t('odometer')}`,val:`${(state.odometerLog||[]).length} записів`,cnt:null,bg:'rgba(99,102,241,.08)',bc:'rgba(99,102,241,.15)',vc:'#818CF8'}]:[]),
+    ...((!s.boltKmEnabled)?[{id:'odometer',ico:'📍',ttl:`${t('odometer')}`,val:s.odometerBase?`≈ ${fmt(odoNow().now)} км`:'база не задана',cnt:null,bg:'rgba(99,102,241,.08)',bc:'rgba(99,102,241,.15)',vc:'#818CF8'}]:[]),
   ];
 
   // ── RENDER ──
@@ -3649,28 +3649,11 @@ function renderProfileMain(){
           </div>
           ${s.odometerBase?`<div style="font-size:9px;color:rgba(99,102,241,.6);margin-top:6px;">Активна база: ${fmt(s.odometerBase)} км</div>`:''}
         </div>
-        <div class="dyn-list">
-          ${(state.odometerLog||[]).slice().reverse().map((e,i,arr)=>{
-            const prev=arr[i+1];
-            const diff=prev&&e.km>prev.km?e.km-prev.km:null;
-            const isBase=s.odometerBase&&e.km===s.odometerBase;
-            return `<div class="dyn-item">
-              <div class="dyn-dot" style="background:${isBase?'#818CF8':'rgba(99,102,241,.6)'};">
-              </div>
-              <div style="flex:1;min-width:0;">
-                <div class="dyn-name">${e.date}${isBase?' <span style="font-size:8px;background:rgba(99,102,241,.15);color:#818CF8;padding:1px 5px;border-radius:4px;">⚓ БАЗА</span>':''}</div>
-                ${diff?`<div style="font-size:10px;color:rgba(255,255,255,.25);margin-top:1px;">+${fmt(diff)} км за день</div>`:''}
-              </div>
-              <span class="dyn-amt" style="color:#818CF8;">${fmt(e.km)} км</span>
-              <button onclick="delOdometer('${e.id}')" style="background:none;border:none;color:rgba(255,255,255,.2);font-size:14px;cursor:pointer;margin-left:8px;padding:2px 4px;">✕</button>
-            </div>`;
-          }).join('')}
-        </div>
-        <div class="add-row" style="margin-top:8px;">
-          <input class="add-inp" id="odo-date" type="date" value="${today()}" style="width:120px;">
-          <input class="add-inp" id="odo-km" type="number" inputmode="numeric" placeholder="напр. 45230 км">
-          <button class="add-btn" onclick="addOdometer()">+</button>
-        </div>
+        ${s.odometerBase?(()=>{const O=odoNow();return `<div style="display:flex;gap:8px;margin-bottom:8px;">
+          <div style="flex:1;background:rgba(255,255,255,.04);border-radius:11px;padding:9px 11px;"><div style="font-size:9px;color:rgba(255,255,255,.4);font-weight:700;letter-spacing:.06em;">ПРОБІГ ПІСЛЯ БАЗИ</div><div style="font-size:17px;font-weight:800;color:#e8ecf2;margin-top:2px;">${fmt(O.driven)} км</div></div>
+          <div style="flex:1;background:rgba(255,255,255,.04);border-radius:11px;padding:9px 11px;"><div style="font-size:9px;color:rgba(255,255,255,.4);font-weight:700;letter-spacing:.06em;">ЗАРАЗ НА ОДОМЕТРІ ≈</div><div style="font-size:17px;font-weight:800;color:#f3b34a;margin-top:2px;">${fmt(O.now)} км</div></div>
+        </div>`;})():''}
+        <div style="font-size:10px;color:rgba(255,255,255,.4);line-height:1.45;">Кілометри за день вносяться на Головній у «Запис зміни». Тут лише початковий показник одометра.</div>
       </div>`:''}
       <div class="sec-lbl" style="margin-top:4px;">${t('taxSection')}</div>
       <div class="st-card"><div><div class="st-lbl">${t('dph')}</div><div class="st-hint">${s.dphEnabled?`${s.dphRate||21}%`:'Вимкнено'}</div></div>
@@ -3696,10 +3679,15 @@ function saveTaxSettings(){
 }
 function saveOdometerBase(){
   const v=parseInt(document.getElementById('odo-base')?.value);
-  if(!isNaN(v)&&v>0){state.settings.odometerBase=v;save();showToast('⚓ Базу одометра збережено');renderProfile();}
+  if(!isNaN(v)&&v>0){state.settings.odometerBase=v;state.settings.odometerBaseDate=today();save();showToast('⚓ Базу одометра збережено');renderProfile();}
+}
+function odoNow(){
+  const s=state.settings, from=s.odometerBaseDate||'0000', log=state.shiftLog||{}; let driven=0;
+  for(const d in log){ if(d>=from&&log[d].km>0) driven+=log[d].km; }
+  return {driven:Math.round(driven), now:Math.round((s.odometerBase||0)+driven)};
 }
 function clearOdometerBase(){
-  delete state.settings.odometerBase;save();showToast('Базу скинуто');renderProfile();
+  delete state.settings.odometerBase; delete state.settings.odometerBaseDate;save();showToast('Базу скинуто');renderProfile();
 }
 
 // ═══════════ ЄДИНА ФОРМА ВИТРАТ/ДОХОДІВ ═══════════
