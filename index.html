@@ -1014,7 +1014,12 @@ function resetToCleanState(){
 }
 
 // Keep at most ONE balance correction across ALL dates in each list (the most recent by id).
+function _dedupeUber(){
+  const inc=state.oneTimeIncome||[]; const shiftU=new Set(inc.filter(e=>String(e.id).startsWith('uber-')).map(e=>e.date));
+  state.oneTimeIncome=inc.filter(e=>String(e.id).startsWith('uber-')||!(shiftU.has(e.date)&&/uber|убер/i.test(e.name||'')));
+}
 function _dedupeCorrections(){
+  _dedupeUber();
   ['oneTimeIncome','oneTimeExpenses'].forEach(key=>{
     const arr=state[key]; if(!Array.isArray(arr))return;
     const corrs=arr.filter(e=>e&&e.name==='Корекція балансу');
