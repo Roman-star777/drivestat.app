@@ -4695,9 +4695,11 @@ function kmPlanHTML(){
 
 // ═══════════ ГОЛОВНА: верхня картка (чисті + брутто разом) ═══════════
 function goalCardHTML(m){
-  const need=m.totalCosts, earned=m.gross;
+  // «Треба» = лише постійні платежі місяця; «Заробив» = чисті (дохід − пальне/знос − ПДВ − разові витрати)
+  const need=Math.max(0,m.totalCosts-m.vc.total-m.oneTimeExp-(m.dph||0));
+  const earned=m.gross-m.vc.total-m.oneTimeExp-(m.dph||0);
   const remaining=Math.max(0,need-earned);
-  const cov=need>0?Math.min(100,earned/need*100):100;
+  const cov=need>0?Math.max(0,Math.min(100,earned/need*100)):100;
   const dLeft=daysLeftInMonth();
   const done=remaining<=0, noCosts=need<=0;
   const grad=(done||cov>=60)?'linear-gradient(90deg,#d9962c,#ffd582)':'linear-gradient(90deg,#ffb93b,#ffd873)';
@@ -4714,7 +4716,7 @@ function goalCardHTML(m){
     <div class="ln" style="margin-bottom:12px"><b style="color:var(--mint);font-size:16px">≈ ${fmt(toGross(remaining))} Kč брутто</b></div>
     <div class="ds-inset" style="padding:10px 14px;display:flex;justify-content:space-between;gap:10px;font-size:13px;font-weight:700;color:var(--ds-t2);margin-bottom:12px"><span>На день</span><span><b style="color:var(--gold)">${fmt(remaining/dLeft)}</b> чисті · <b style="color:var(--mint)">${fmt(toGross(remaining/dLeft))}</b> брутто</span></div>
     <div class="ds-bar"><i style="width:${cov.toFixed(0)}%;background:${grad}"></i></div>
-    <div class="legend"><span>Заробив <b>${fmt(earned)}</b></span><span>Треба <b>${fmt(need)}</b> · покрито ${Math.round(cov)}%</span></div>
+    <div class="legend"><span>Заробив чистими <b>${fmt(earned)}</b></span><span>Платежі <b>${fmt(need)}</b> · покрито ${Math.round(cov)}%</span></div>
   </div>`;
 }
 
