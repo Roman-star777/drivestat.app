@@ -769,6 +769,11 @@ input[type=range].ds-rng::-moz-range-thumb{width:30px;height:30px;border-radius:
 .pl-chip{flex:1;padding:10px 6px;border-radius:999px;background:#1a1f26;border:1px solid #2a313b;font:800 13px Manrope,system-ui,sans-serif;color:#a9b1bd;cursor:pointer}
 .pl-chip.on{background:linear-gradient(#f6c463,#e0a23c);color:#2b1c03;border-color:#f3b34a;box-shadow:0 6px 16px rgba(243,179,74,.25)}
 .sa-card .ds-seg button{padding:7px 0;font-size:12.5px}
+.sa-need{margin:12px 0 4px;padding:12px 13px;border-radius:15px;background:linear-gradient(160deg,rgba(243,179,74,.18),rgba(243,179,74,.05));border:1px solid rgba(243,179,74,.35);display:grid;grid-template-columns:1fr auto;align-items:baseline}
+.sa-need span{font-size:13px;font-weight:800;color:#f6d08a}.sa-need b{font-size:22px;font-weight:800;color:#f3b34a}.sa-need em{grid-column:1/-1;font-style:normal;font-size:11px;color:var(--ds-t3);font-weight:600;margin-top:2px}
+.sa-need.ok{background:linear-gradient(160deg,rgba(79,197,140,.16),rgba(79,197,140,.05));border-color:rgba(79,197,140,.3)}.sa-need.ok span{color:#9fe3bf}
+.sa-q{padding:11px 0;border-top:1px solid rgba(255,255,255,.06)}.sa-q b{display:block;font-size:14px;font-weight:800}.sa-q span{display:block;font-size:11px;color:var(--ds-t3);font-weight:600;margin-top:1px}
+.sa-n{width:22px;height:22px;border-radius:7px;background:rgba(255,255,255,.07);display:grid!important;place-items:center;font-size:11px!important;font-weight:800!important;color:var(--ds-t2)!important;margin:0!important}
 .sa-free{margin-top:12px;padding:12px 13px;border-radius:15px;background:linear-gradient(160deg,rgba(79,197,140,.16),rgba(79,197,140,.06));border:1px solid rgba(79,197,140,.3)}
 .sa-free span{font-size:13px;font-weight:800;color:#9fe3bf}.sa-free b{font-size:22px;font-weight:800;color:#4fc58c}
 .sa-free .sa-eq{font-size:11px;color:var(--ds-t3);font-weight:600;margin-top:4px;line-height:1.4}
@@ -4269,28 +4274,67 @@ function setAsideCalc(from,to){
   o.free=o.inc-o.fuel-o.exp-o.total;
   return o;
 }
+// ── ЧЕРГА ПЛАТЕЖІВ: гроші йдуть спершу на найближчий строк ──
+function saCfg(){
+  const st=state.settings; let ch=false;
+  if(!st.saStart){ st.saStart=today().slice(0,8)+'01'; ch=true; }   // з якої дати рахуємо зароблене
+  if(!st.saPaidFrom){ st.saPaidFrom=today(); ch=true; }              // платежі до цієї дати вже сплачені з інших грошей
+  if(ch) try{ save(); }catch(e){}
+  return st;
+}
+function dueDate(y,m,day){ const last=new Date(y,m,0).getDate(); return `${y}-${String(m).padStart(2,'0')}-${String(Math.min(day,last)).padStart(2,'0')}`; }
+function payQueue(){
+  const st=saCfg(), td=today();
+  // 1) зароблене на платежі з saStart: дохід − пальне − ПДВ − знос − разові витрати
+  const P=setAsideCalc(st.saStart,td);
+  let pool=P.inc-P.fuel-P.dph-P.amort-P.exp, paid=0;
+  // 2) платежі, строк яких уже минув (з saPaidFrom) — вже сплачені з цього пулу
+  const costs=(state.monthlyFixedCosts||[]).filter(c=>c.amount>0&&c.dueDay);
+  for(let d=st.saPaidFrom; d<td; d=dateAddDays(d,1)){
+    const y=+d.slice(0,4), m=+d.slice(5,7);
+    costs.forEach(c=>{ if(dueDate(y,m,c.dueDay)===d) paid+=c.amount; });
+  }
+  pool-=paid;
+  // 3) черга: найближчий строк кожного платежу
+  const y=+td.slice(0,4), m=+td.slice(5,7);
+  const q=costs.map(c=>{ let dd=dueDate(y,m,c.dueDay); if(dd<td){ const ny=m===12?y+1:y, nm=m===12?1:m+1; dd=dueDate(ny,nm,c.dueDay); } return {name:c.name,cat:catOf(c),amount:c.amount,date:dd}; })
+    .sort((a,b)=>a.date.localeCompare(b.date));
+  const E=calcEfficiency(30), avgDay=E.days>0?E.net/E.days:0;
+  let left=Math.max(0,pool), cum=0, need=0;
+  q.forEach(x=>{
+    x.cov=Math.min(x.amount,left); left-=x.cov; x.left=x.amount-x.cov; cum+=x.left;
+    const days=Math.max(0,Math.round((new Date(x.date)-new Date(td))/864e5));
+    x.days=days; x.wd=Math.max(1,Math.round(days*6/7)); x.cum=cum;
+    x.perDay=cum>0?cum/x.wd:0; need=Math.max(need,x.perDay);
+    x.st=x.left<=0?'ok':(avgDay>0&&x.perDay>avgDay*1.05?'bad':'warn');
+  });
+  return {pool,paid,q,need,free:left,avgDay,P,start:st.saStart};
+}
 function setAsideHTML(){
   const per=_saPer, td=today();
   const from=per==='week'?getWeekRange()[0]:td.slice(0,8)+'01';
-  const A=setAsideCalc(from,td);
+  const A=setAsideCalc(from,td), Q=payQueue();
   const dd=d=>d.slice(8)+'.'+d.slice(5,7);
   const row=(ico,name,sub,v)=>`<div class="ds-li"><span class="ds-ico sm">${ico}</span><div class="t"><b>${name}</b><span>${sub}</span></div><div class="a">${fmt(Math.round(v))}</div></div>`;
+  const stc={ok:['✅','#4fc58c','покрито'],warn:['🟡','#f3b34a','встигаєш'],bad:['🔴','#e5737f','не встигаєш']};
+  const qrow=(x,i)=>{const c=stc[x.st]; const pct=Math.round(x.cov/x.amount*100);
+    return `<div class="sa-q"><div style="display:flex;align-items:center;gap:9px"><span class="sa-n">${i+1}</span><div style="flex:1;min-width:0"><b>${CATS[x.cat].ico} ${x.name}</b><span>${dd(x.date)} · ${x.days===0?'сьогодні':x.days===1?'завтра':'через '+x.days+' дн.'}</span></div><div style="text-align:right"><b>${fmt(x.amount)}</b><span style="color:${c[1]}">${c[0]} ${x.left>0?'ще '+fmt(Math.round(x.left)):c[2]}</span></div></div>
+      <div class="ds-bar" style="margin-top:7px;height:6px"><i style="width:${pct}%;background:${c[1]}"></i></div></div>`;};
   return `<div class="ds-card ds-pad sa-card">
-    <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px">
-      <div style="font-size:15px;font-weight:800">🐷 Відкласти</div>
+    <div style="font-size:15px;font-weight:800;margin-bottom:4px">🐷 Платежі за чергою</div>
+    <div style="font-size:11.5px;color:var(--ds-t3);font-weight:700">Зароблене з ${dd(Q.start)} іде спершу на найближчий строк</div>
+    ${Q.need>0?`<div class="sa-need"><span>Щоб усе встигнути</span><b>${fmt(Math.round(Q.need/10)*10)} Kč</b><em>чистими на робочий день${Q.avgDay>0?` · зараз у середньому ${fmt(Math.round(Q.avgDay))}`:''}</em></div>`
+      :`<div class="sa-need ok"><span>Усі найближчі платежі покриті</span><b>✅</b></div>`}
+    <div style="font-size:11px;color:var(--ds-t3);font-weight:700;margin:10px 0 2px">На платежі є: <b style="color:var(--ds-t1)">${fmt(Math.round(Math.max(0,Q.pool)))} Kč</b></div>
+    ${Q.q.map(qrow).join('')}
+    ${Q.free>0?`<div class="sa-free"><div style="display:flex;justify-content:space-between;align-items:baseline"><span>Вільні гроші</span><b>${fmt(Math.round(Q.free/10)*10)} Kč</b></div><div class="sa-eq">Усі платежі в черзі покриті. Цю суму можна витратити на себе.</div></div>`:''}
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin:16px 0 6px">
+      <div style="font-size:13.5px;font-weight:800">Відкласти з поїздок</div>
       <div class="ds-seg" style="margin:0;width:170px">${[['week','Тиждень'],['month','Місяць']].map(x=>`<button class="${per===x[0]?'on':''}" onclick="setSaPer('${x[0]}')">${x[1]}</button>`).join('')}</div>
     </div>
-    <div style="font-size:11.5px;color:var(--ds-t3);font-weight:700">${dd(A.from)}–${dd(A.to)} · робочих днів: ${A.days}</div>
-    <div style="font-size:32px;font-weight:800;color:var(--gold);letter-spacing:-.02em;margin:2px 0 8px">${fmt(Math.round(A.total/10)*10)} <small style="font-size:14px;color:var(--ds-t3)">Kč</small></div>
+    <div style="font-size:11.5px;color:var(--ds-t3);font-weight:700;margin-bottom:2px">${dd(A.from)}–${dd(A.to)} · робочих днів: ${A.days} · разом <b style="color:var(--gold)">${fmt(Math.round(A.dph+A.amort))} Kč</b></div>
     ${row('🧾','ПДВ','21% з комісії Bolt',A.dph)}
     ${row('🔧','Амортизація',`${fmt(Math.round(A.km))} км × ${state.settings.amort||0} Kč${A.kmGuess?' · є дні без запису км':''}`,A.amort)}
-    ${A.items.map(x=>row(CATS[x.cat].ico,x.name,`${fmt(x.wk?x.month/4.33:x.month)} Kč/${x.wk?'тиж':'міс'} · ${fmt(Math.round(x.perDay))} на роб. день`,x.sum)).join('')}
-    <div class="sa-free ${A.free<0?'neg':''}">
-      <div style="display:flex;justify-content:space-between;align-items:baseline"><span>${A.free<0?'Не вистачає':'Вільні гроші'}</span><b>${A.free<0?'−':''}${fmt(Math.abs(Math.round(A.free/10)*10))} Kč</b></div>
-      <div class="sa-eq">Дохід ${fmt(Math.round(A.inc))} − пальне ${fmt(Math.round(A.fuel))}${A.exp?` − разові витрати ${fmt(Math.round(A.exp))}`:''} − відкласти ${fmt(Math.round(A.total))}</div>
-      <div class="sa-eq">${A.free<0?'Цього періоду заробленого не вистачає, щоб покрити всі відкладення.':'Цю суму можна витратити на себе, нічого не зачепивши.'}</div>
-    </div>
-    <div style="font-size:11px;color:var(--ds-t3);line-height:1.45;margin-top:8px">Платежі: сума на місяць ÷ 26 робочих днів × відпрацьовані дні.</div>
   </div>`;
 }
 function setSaPer(p){ _saPer=p; try{localStorage.setItem('ds_saper',p)}catch(e){} const el=document.getElementById('setaside'); if(el) el.innerHTML=setAsideHTML(); }
