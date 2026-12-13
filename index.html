@@ -2478,6 +2478,10 @@ function renderReports(){
     if(e.name==='Корекція балансу') byDay[e.date].correction=(byDay[e.date].correction||0)+e.amount;
     else byDay[e.date].other+=e.amount;
   });
+  // дні з записаною зміною (км/години) теж мають бути в історії, навіть якщо доходу за день не вписано
+  Object.keys(state.shiftLog||{}).forEach(d=>{
+    if(!byDay[d]) byDay[d]={bolt:0,other:0,correction:0,km:0,trips:0,expenses:0};
+  });
   // Also include oneTimeExpenses days so they appear in history
   (state.oneTimeExpenses||[]).forEach(e=>{
     if(!e.date) return;
@@ -2678,6 +2682,10 @@ function renderRepDays(m,w,days,byDay,maxTotal,wFrom,wTo,pct,progColor){
                 <div style="display:flex;align-items:center;gap:6px;"><div style="width:6px;height:6px;border-radius:50%;background:#FB923C;"></div><span style="font-size:10px;color:rgba(255,255,255,.5);">✏️ ${e.name}</span></div>
                 <div style="display:flex;align-items:center;gap:5px;"><span style="font-size:10px;font-weight:700;color:#FB923C;">-${fmt(e.amount)} Kč</span><button onclick="deleteOneTimeExpense('${e.id}')" style="background:rgba(255,69,69,.1);border:1px solid rgba(255,69,69,.2);border-radius:5px;color:#FF6B6B;font-size:8px;padding:2px 5px;cursor:pointer;font-family:inherit;">✕</button></div>
               </div>`).join('')}
+              ${shiftDay(d)?`<div style="display:flex;justify-content:space-between;align-items:center;padding:4px 0;border-bottom:1px solid rgba(255,255,255,.04);">
+                <div style="display:flex;align-items:center;gap:6px;"><span style="font-size:10px;">🛣️</span><span style="font-size:10px;color:rgba(255,255,255,.5);">Зміна · ${fmt(shiftDay(d).km)} км${fmtDH(d)?' · '+fmtDH(d):''}</span></div>
+                <div style="display:flex;align-items:center;gap:5px;"><button onclick="showTab('dash');editShift('${d}')" style="background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12);border-radius:5px;color:rgba(255,255,255,.6);font-size:9px;padding:2px 6px;cursor:pointer;font-family:inherit;">✎</button><button onclick="delShift('${d}')" style="background:rgba(255,69,69,.1);border:1px solid rgba(255,69,69,.2);border-radius:5px;color:#FF6B6B;font-size:8px;padding:2px 5px;cursor:pointer;font-family:inherit;">✕</button></div>
+              </div>`:''}
               ${vc2.fuel>0?`<div style="display:flex;justify-content:space-between;align-items:center;padding:4px 0;border-bottom:1px solid rgba(255,255,255,.04);">
                 <div style="display:flex;align-items:center;gap:6px;"><div style="width:6px;height:6px;border-radius:50%;background:#FF4545;"></div><span style="font-size:10px;color:rgba(255,255,255,.5);">Пальне</span></div>
                 <div style="display:flex;align-items:center;gap:6px;"><span style="font-size:10px;font-weight:700;color:#FF4545;">-${fmt(vc2.fuel)} Kč</span><span style="font-size:9px;color:rgba(255,255,255,.15);">🔒</span></div>
