@@ -783,6 +783,29 @@ input[type=range].ds-rng::-moz-range-thumb{width:30px;height:30px;border-radius:
 .sa-free.neg{background:linear-gradient(160deg,rgba(229,115,127,.16),rgba(229,115,127,.06));border-color:rgba(229,115,127,.35)}.sa-free.neg span{color:#f3b0b8}.sa-free.neg b{color:#e5737f}
 .pl-pane{display:none}.pl-pane.on{display:block}
 .pl-q{font-size:11px;font-weight:800;color:var(--ds-t3,#6f7886);letter-spacing:.08em;text-transform:uppercase;margin:12px 4px 10px}
+
+@media (prefers-reduced-motion: no-preference){
+  @keyframes dsIn{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+  @keyframes dsBar{from{transform:scaleY(0)}to{transform:scaleY(1)}}
+  @keyframes dsPop{from{opacity:0;transform:translate(-50%,6px) scale(.85)}to{opacity:1;transform:translate(-50%,0) scale(1)}}
+  @keyframes dsGrow{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+  .anim-in>*,.anim-in>.hg>.ht{animation:dsIn .42s cubic-bezier(.2,.8,.2,1) both}
+  .anim-in>*:nth-child(2),.anim-in>.hg>.ht:nth-child(2){animation-delay:.04s}
+  .anim-in>*:nth-child(3),.anim-in>.hg>.ht:nth-child(3){animation-delay:.08s}
+  .anim-in>*:nth-child(4),.anim-in>.hg>.ht:nth-child(4){animation-delay:.12s}
+  .anim-in>*:nth-child(5),.anim-in>.hg>.ht:nth-child(5){animation-delay:.16s}
+  .anim-in>*:nth-child(6),.anim-in>.hg>.ht:nth-child(6){animation-delay:.2s}
+  .anim-in>*:nth-child(n+7),.anim-in>.hg>.ht:nth-child(n+7){animation-delay:.24s}
+  .anim-in .iebars i,.anim-in .iebars>div.off b{transform-origin:bottom;animation:dsBar .6s cubic-bezier(.2,.8,.2,1) .15s both}
+  .anim-in .ds-bar i{transform-origin:left;animation:dsGrow .7s cubic-bezier(.2,.8,.2,1) .2s both}
+  .ielbl{animation:dsPop .22s cubic-bezier(.2,.9,.3,1.3) both}
+  .nb,.pl-chip,.ds-seg button,.rep-tab,.ds-btn,.add-btn,button.chip{transition:transform .12s ease,background .2s,color .2s,box-shadow .2s}
+  .nb:active,.pl-chip:active,.ds-seg button:active,.rep-tab:active,.ds-btn:active,.add-btn:active,button.chip:active{transform:scale(.94)}
+  .ht:active{filter:brightness(1.12)}
+  .iebars.tap>div:active{transform:scale(.96)}
+  .nb.active{animation:dsPopNav .3s cubic-bezier(.2,.9,.3,1.4)}
+  @keyframes dsPopNav{0%{transform:scale(.9)}100%{transform:scale(1)}}
+}
 </style>
 </head>
 <body>
@@ -2584,8 +2607,8 @@ function renderReports(){
   document.getElementById('tab-reports').innerHTML = `
     <!-- TABS -->
     <div class="rep-tabs">
-      <button class="rep-tab ${_repTab==='week'?'on':''}" onclick="_repTab='week';renderReports()">Тиждень</button>
-      <button class="rep-tab ${_repTab==='month'?'on':''}" onclick="_repTab='month';renderReports()">Місяць</button>
+      <button class="rep-tab ${_repTab==='week'?'on':''}" onclick="_repTab='week';renderReports();dsAnim(document.getElementById('tab-reports'))">Тиждень</button>
+      <button class="rep-tab ${_repTab==='month'?'on':''}" onclick="_repTab='month';renderReports();dsAnim(document.getElementById('tab-reports'))">Місяць</button>
     </div>
 
     ${repTabHTML(m,w,byDay,pct,progColor,histHTML,years,byYear,monthNames)}
@@ -2609,7 +2632,7 @@ function repTabHTML(m,w,byDay,pct,progColor,histHTML,years,byYear,monthNames){
   return parts[0]+repPeriodCardsHTML()+(parts[1]||'')+list;
 }
 let _repTab='week', _repWeekOff=0;
-function shiftRepWeek(n){ _repWeekOff+=n; if(_repWeekOff>0)_repWeekOff=0; renderReports(); }
+function shiftRepWeek(n){ _repWeekOff+=n; if(_repWeekOff>0)_repWeekOff=0; renderReports(); dsAnim(document.getElementById('tab-reports')); }
 
 function renderRepDays(m,w,days,byDay,maxTotal,wFrom,wTo,pct,progColor){
   return `
@@ -4278,7 +4301,7 @@ function planOptsHTML(){
 let _planTab=(()=>{try{return localStorage.getItem('ds_plantab')||'money'}catch(e){return 'money'}})();
 function setPlanTab(t){ _planTab=t; try{localStorage.setItem('ds_plantab',t)}catch(e){}
   document.querySelectorAll('#tab-plan [data-pt]').forEach(el=>el.classList.toggle('on',el.dataset.pt===t));
-  const sc=document.getElementById('tab-plan'); if(sc&&sc.scrollTop) sc.scrollTop=0; window.scrollTo&&window.scrollTo(0,0); }
+  const sc=document.getElementById('content'); if(sc) sc.scrollTop=0; dsAnim(document.querySelector('#tab-plan .pl-pane.on')); }
 // ── ВІДКЛАСТИ: ПДВ, амортизація, постійні платежі (26 робочих днів/міс.) ──
 let _saPer=(()=>{try{return localStorage.getItem('ds_saper')||'week'}catch(e){return 'week'}})();
 function setAsideCalc(from,to){
@@ -5118,6 +5141,13 @@ function showTab(name){
   else if(name==='money') renderMoney();
   else if(name==='reports'){ _expandedDay=null; renderReports(); }
   else if(name==='profile') renderProfile();
+  dsAnim(document.getElementById('tab-'+name));
+}
+// ── Анімації: лише на дії користувача (не на авто-оновлення кожні 30 с) ──
+function dsAnim(el,cls){
+  if(!el) return; cls=cls||'anim-in';
+  el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls);
+  clearTimeout(el._animT); el._animT=setTimeout(()=>el.classList.remove(cls),900);
 }
 function isUserTyping(){
   const a=document.activeElement;
