@@ -974,13 +974,14 @@ let state = {
 // ── HELPERS ──
 function fmt(n){ return Math.round(Math.abs(n||0)).toLocaleString('cs-CZ'); }
 function fmtS(n){ return (n>=0?"+":"-")+fmt(n); }
-function today(){ return new Date().toISOString().slice(0,10); }
+function pragueDay(d){ return (d||new Date()).toLocaleDateString('sv-SE',{timeZone:'Europe/Prague'}); }
+function today(){ return pragueDay(); }
 function todayMonth(){ return today().slice(0,7); }
 function getWeekRange(){
   const d=new Date(); const day=d.getDay()||7;
   const mon=new Date(d); mon.setDate(d.getDate()-day+1);
   const sun=new Date(mon); sun.setDate(mon.getDate()+6);
-  return [mon.toISOString().slice(0,10), sun.toISOString().slice(0,10)];
+  return [mon.toLocaleDateString('sv-SE'), sun.toLocaleDateString('sv-SE')];
 }
 const _pragueFmt=new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Prague',year:'numeric',month:'2-digit',day:'2-digit'});
 function toPragueDate(ts){ return _pragueFmt.format(new Date(ts*1000)); }
@@ -1858,8 +1859,8 @@ function calcPrevWeek(){
   const [from,to]=getWeekRange();
   const prevFrom=new Date(from); prevFrom.setDate(prevFrom.getDate()-7);
   const prevTo=new Date(to); prevTo.setDate(prevTo.getDate()-7);
-  const pf=prevFrom.toISOString().slice(0,10);
-  const pt=prevTo.toISOString().slice(0,10);
+  const pf=dateAddDays(from,-7);
+  const pt=dateAddDays(to,-7);
   const orders=ordersForWeek(pf,pt);
   const boltGross=orders.reduce((a,o)=>a+(o.order_price?.net_earnings||0),0);
   const km=orders.reduce((a,o)=>a+(o.ride_distance||0),0)/1000;
@@ -3270,7 +3271,7 @@ function calcWeekByOffset(offset){
   const d=new Date(); const day=d.getDay()||7;
   const mon=new Date(d); mon.setDate(d.getDate()-day+1-offset*7);
   const sun=new Date(mon); sun.setDate(mon.getDate()+6);
-  const from=mon.toISOString().slice(0,10), to=sun.toISOString().slice(0,10);
+  const from=mon.toLocaleDateString('sv-SE'), to=sun.toLocaleDateString('sv-SE');
   const orders=ordersForWeek(from,to);
   const boltGross=orders.reduce((a,o)=>a+(o.order_price?.net_earnings||0),0);
   const boltKm=orders.reduce((a,o)=>a+(o.ride_distance||0),0)/1000;
