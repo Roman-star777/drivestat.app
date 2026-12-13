@@ -714,11 +714,7 @@ input[type=range].ds-rng::-moz-range-thumb{width:30px;height:30px;border-radius:
 .hleg{font-size:12px;font-weight:700;color:var(--ds-t2)}.hleg div{display:flex;justify-content:space-between;align-items:center;padding:3px 0}.hleg i{width:9px;height:9px;border-radius:50%;display:inline-block;margin-right:7px}.hleg b{color:#fff}
 .iebars>div.off{align-items:flex-end}.iebars>div.off b{flex:1;height:22%;border-radius:6px;background:repeating-linear-gradient(135deg,rgba(90,107,133,.45) 0 4px,rgba(90,107,133,.18) 4px 8px);border:1px solid rgba(120,140,170,.35)}.iebars.thin>div.off b{border-radius:3px}.iedl span.off{color:#7f93b3}
 .iebars.tap>div{cursor:pointer;border-radius:6px;transition:background .15s}.iebars.tap>div.sel{background:rgba(255,255,255,.07);box-shadow:0 0 0 1px rgba(243,179,74,.45)}
-.iedet:empty{display:none}.iedet{margin-top:10px;padding:11px 12px;border-radius:14px;background:rgba(0,0,0,.25);border:1px solid rgba(255,255,255,.06)}
-.iedet-h{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-bottom:8px}.iedet-h b{font-size:13.5px;font-weight:800}.iedet-h span{font-size:13px;font-weight:800}
-.iedet-g{display:grid;grid-template-columns:1fr 1fr;gap:14px}.iedet-r{display:flex;justify-content:space-between;font-size:12px;font-weight:600;color:var(--ds-t2);padding:2px 0}.iedet-r b{font-weight:800;color:var(--ds-t1)}
-.iedet-g>div>.iedet-r:last-child{border-top:1px solid rgba(255,255,255,.08);margin-top:3px;padding-top:4px}
-.iedet-m{display:flex;flex-wrap:wrap;gap:6px;margin-top:9px}.iedet-m span{font-size:11px;font-weight:800;color:var(--ds-t2);background:rgba(255,255,255,.06);padding:4px 8px;border-radius:999px}
+.iebars.tap{margin-top:34px!important}.iebars.tap>div{position:relative}.ielbl{position:absolute;left:50%;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;line-height:1.1;white-space:nowrap;pointer-events:none;background:rgba(19,22,27,.92);border:1px solid rgba(243,179,74,.4);border-radius:7px;padding:2px 5px;z-index:2}.ielbl b{font-size:11px;font-weight:800;color:#f3b34a}.ielbl em{font-style:normal;font-size:9.5px;font-weight:800;color:#e5737f}.iebars.thin .ielbl b{font-size:10px}
 .iebars{display:flex;align-items:flex-end;gap:7px;margin:8px 0 5px}.iebars.thin{gap:2px}.iebars>div{flex:1;display:flex;gap:2px;align-items:flex-end;height:100%}.iebars i{flex:1;border-radius:4px 4px 2px 2px;background:linear-gradient(180deg,#f3b34a,#b57a1c);display:block}.iebars i+i{background:linear-gradient(180deg,#d9606c,#8c3a44)}.iebars .o{opacity:.35}.iebars .on i:first-child{box-shadow:0 0 10px rgba(243,179,74,.5)}
 .iedl{display:flex;gap:7px;font-size:10px;font-weight:700;color:var(--ds-t3)}.iedl span{flex:1;text-align:center}.iedl .on{color:#f3b34a}
 .iekey{display:flex;gap:14px;font-size:11px;font-weight:700;color:var(--ds-t2);margin-top:10px}.iekey i{width:8px;height:8px;border-radius:2px;display:inline-block;margin-right:5px}
@@ -1803,23 +1799,17 @@ function incExpBars(days,tall,tap){
   const mx=Math.max(1,...days.map(x=>Math.max(x.inc,x.exp))), names=['Пн','Вт','Ср','Чт','Пт','Сб','Нд'], T=today();
   const best=Math.max(...days.map(x=>x.inc)), thin=days.length>8;
   return `<div class="iebars${thin?' thin':''}${tap?' tap':''}"${tap?` id="${tid}"`:''} style="height:${tall}px">${days.map((x,i)=>(!x.fut&&x.d<T&&!(x.inc>0)&&!(x.exp>0))?`<div class="off"${tap?` onclick="ieTap('${tid}',${i})"`:''}><b></b></div>`:`<div class="${x.fut?'o':''}${x.inc===best&&best>0?' on':''}"${tap&&!x.fut?` onclick="ieTap('${tid}',${i})"`:''}><i style="height:${x.fut?4:(x.inc>0?Math.max(3,x.inc/mx*100):0)}%"></i><i style="height:${x.fut?0:Math.max(x.exp>0?3:0,x.exp/mx*100)}%"></i></div>`).join('')}</div>
-  ${thin?'':`<div class="iedl">${days.map((x,i)=>`<span class="${x.d===T?'on':(!x.fut&&x.d<T&&!(x.inc>0)?'off':'')}">${names[i%7]}</span>`).join('')}</div>`}${tap?`<div class="iedet" id="${tid}d"></div>`:''}`;
+  ${thin?'':`<div class="iedl">${days.map((x,i)=>`<span class="${x.d===T?'on':(!x.fut&&x.d<T&&!(x.inc>0)?'off':'')}">${names[i%7]}</span>`).join('')}</div>`}`;
 }
 function ieTap(tid,i){
-  const D=(_ieDays[tid]||[])[i], box=document.getElementById(tid+'d'), bars=document.getElementById(tid); if(!D||!box) return;
-  const was=bars.querySelector('.sel'); const el=bars.children[i];
-  bars.querySelectorAll('.sel').forEach(x=>x.classList.remove('sel'));
-  if(was===el){ box.innerHTML=''; return; }
+  const D=(_ieDays[tid]||[])[i], bars=document.getElementById(tid); if(!D||!bars) return;
+  const el=bars.children[i], was=el.classList.contains('sel');
+  bars.querySelectorAll('.sel').forEach(x=>{x.classList.remove('sel'); x.querySelector('.ielbl')?.remove();});
+  if(was) return;
   el.classList.add('sel');
-  const dn=new Date(D.d+'T12:00:00').toLocaleDateString('uk-UA',{weekday:'long',day:'numeric',month:'long'}).replace(/^./,c=>c.toUpperCase());
-  if(!(D.inc>0)&&!(D.exp>0)){ box.innerHTML=`<div class="iedet-h"><b>${dn}</b><span style="color:#7f93b3">вихідний</span></div>`; return; }
-  const net=D.inc-D.exp, r=(l,v,c)=>`<div class="iedet-r"><span>${l}</span><b${c?` style="color:${c}"`:''}>${v}</b></div>`;
-  box.innerHTML=`<div class="iedet-h"><b>${dn}</b><span style="color:${net>=0?'#4fc58c':'#e5737f'}">${net>=0?'+':'−'}${fmt(Math.abs(Math.round(net)))} Kč чистими</span></div>
-    <div class="iedet-g">
-      <div>${r('Bolt',fmt(Math.round(D.bolt||0)))}${r('Uber',fmt(Math.round(D.uber||0)))}${(D.inc-(D.bolt||0)-(D.uber||0))>1?r('Інше',fmt(Math.round(D.inc-(D.bolt||0)-(D.uber||0)))):''}${r('Дохід',fmt(Math.round(D.inc)),'#f3b34a')}</div>
-      <div>${r('Пальне','−'+fmt(Math.round(D.fuel||0)))}${r('Знос','−'+fmt(Math.round(D.amort||0)))}${r('ПДВ','−'+fmt(Math.round(D.dph||0)))}${D.man>0?r('Разові','−'+fmt(Math.round(D.man))):''}${r('Витрати','−'+fmt(Math.round(D.exp)),'#e5737f')}</div>
-    </div>
-    <div class="iedet-m">${D.km>0?`<span>${fmt(Math.round(D.km))} км</span>`:''}${D.hours>0?`<span>${D.hours} год</span>`:''}${D.hours>0?`<span>${fmt(Math.round(net/D.hours))} Kč/год</span>`:''}${D.km>0?`<span>${(net/D.km).toFixed(1)} Kč/км</span>`:''}</div>`;
+  const hs=[...el.querySelectorAll('i')].map(x=>parseFloat(x.style.height)||0), top=Math.max(22,...hs);
+  const off=!(D.inc>0)&&!(D.exp>0);
+  el.insertAdjacentHTML('beforeend',`<span class="ielbl" style="bottom:calc(${top}% + 4px)">${off?'<em>вихідний</em>':`<b>${fmt(Math.round(D.inc))}</b>${D.exp>0?`<em>−${fmt(Math.round(D.exp))}</em>`:''}`}</span>`);
 }
 function repSegHTML(){
   return `<div class="repseg"><div class="${_repPer==='week'?'on':''}" onclick="_repPer='week';renderReports()">Тиждень</div><div class="${_repPer==='month'?'on':''}" onclick="_repPer='month';renderReports()">Місяць</div></div>`;
