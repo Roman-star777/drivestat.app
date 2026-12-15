@@ -861,6 +861,27 @@ input[type=range].ds-rng::-moz-range-thumb{width:30px;height:30px;border-radius:
 .wn-warn .fix div span{display:block;font-size:12px;color:#a3abb6;font-weight:600;margin-top:2px}
 .wn-lh{font-size:15px;font-weight:800;padding:14px 0 2px}
 .wn-ic{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;font-weight:800;font-size:14px;flex:none;background:#1d3a2e;color:#5fcf98}.wn-ic.uber{background:#2a2540;color:#c7b6ff}
+.nb-icon .nb-svg{width:23px;height:23px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;display:block}
+.nb-icon{filter:none!important;color:var(--ds-t3);line-height:0}
+.nb.active .nb-icon{color:#f3b34a}
+.nb.active{background:transparent!important;box-shadow:none!important}
+.nb.active .nb-lbl{color:#f3b34a}
+.nb-lbl{font-size:10.5px!important}
+.nb-fab{flex:0 0 64px!important;padding:0!important;background:transparent!important}
+.nb-fab>span{width:54px;height:54px;border-radius:19px;margin-top:-30px;display:grid;place-items:center;background:linear-gradient(#f6c463,#e0a23c);color:#2b1c03;box-shadow:0 10px 22px -6px rgba(243,179,74,.6),inset 0 1px 0 rgba(255,255,255,.4)}
+.nb-fab svg{width:27px;height:27px;stroke:currentColor;fill:none;stroke-width:2.5;stroke-linecap:round}
+.nb-fab:active>span{transform:scale(.92)}
+.as-wrap{position:fixed;inset:0;z-index:300;background:rgba(0,0,0,0);pointer-events:none;transition:background .25s}
+.as-wrap.on{background:rgba(0,0,0,.55);pointer-events:auto}
+.as-sheet{position:absolute;left:0;right:0;bottom:0;max-width:430px;margin:0 auto;background:#1d2127;border-radius:28px 28px 0 0;padding:10px 16px calc(24px + env(safe-area-inset-bottom));transform:translateY(105%);transition:transform .3s cubic-bezier(.2,.9,.3,1);box-shadow:0 -20px 40px rgba(0,0,0,.5)}
+.as-wrap.on .as-sheet{transform:none}
+.as-grab{width:40px;height:5px;border-radius:5px;background:#3a414c;margin:0 auto 14px}
+.as-ttl{font-size:19px;font-weight:800;margin:0 4px 12px;color:#e9ebee}
+.as-opt{display:flex;align-items:center;gap:13px;width:100%;padding:14px;border-radius:18px;background:#252a32;margin-bottom:8px;border:0;text-align:left;cursor:pointer;font-family:inherit;color:#e9ebee}
+.as-opt:active{transform:scale(.98)}
+.as-ic{width:42px;height:42px;border-radius:13px;display:grid;place-items:center;flex:none}
+.as-ic svg{width:21px;height:21px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.as-opt .t b{display:block;font-size:16px;font-weight:800}.as-opt .t small{font-size:12.5px;color:#8d96a3;font-weight:600}
 </style>
 </head>
 <body>
@@ -937,11 +958,22 @@ input[type=range].ds-rng::-moz-range-thumb{width:30px;height:30px;border-radius:
   </div>
 
   <nav>
-    <button class="nb active" id="nav-dash" onclick="showTab('dash')"><span class="nb-icon">🏠</span><span class="nb-lbl">Головна</span><div class="nb-dot"></div></button>
-    <button class="nb" id="nav-plan" onclick="showTab('plan')"><span class="nb-icon">📈</span><span class="nb-lbl">План</span><div class="nb-dot"></div></button>
-    <button class="nb" id="nav-money" onclick="showTab('money')"><span class="nb-icon">💶</span><span class="nb-lbl">Гроші</span><div class="nb-dot"></div></button>
-    <button class="nb" id="nav-reports" onclick="showTab('reports')"><span class="nb-icon">🗓️</span><span class="nb-lbl">Історія</span><div class="nb-dot"></div></button>
+    <button class="nb active" id="nav-dash" onclick="showTab('dash')"><span class="nb-icon"><svg class="nb-svg" viewBox="0 0 24 24"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg></span><span class="nb-lbl">Головна</span></button>
+    <button class="nb" id="nav-plan" onclick="showTab('plan')"><span class="nb-icon"><svg class="nb-svg" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg></span><span class="nb-lbl">Платежі</span></button>
+    <button class="nb nb-fab" id="nav-add" onclick="openAdd()" aria-label="Записати"><span><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></span></button>
+    <button class="nb" id="nav-reports" onclick="showTab('reports')"><span class="nb-icon"><svg class="nb-svg" viewBox="0 0 24 24"><path d="M5 20V10M12 20V4M19 20v-7"/></svg></span><span class="nb-lbl">Статистика</span></button>
+    <button class="nb" id="nav-money" onclick="showTab('money')"><span class="nb-icon"><svg class="nb-svg" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg></span><span class="nb-lbl">Операції</span></button>
   </nav>
+  <div id="add-sheet" class="as-wrap" onclick="if(event.target===this)closeAdd()">
+    <div class="as-sheet">
+      <div class="as-grab"></div>
+      <div class="as-ttl">Записати</div>
+      <button class="as-opt" onclick="addGo('shift')"><span class="as-ic" style="background:#3a2f1a;color:#f3b34a"><svg viewBox="0 0 24 24"><path d="M4 19l4-14h8l4 14M12 7v2M12 12v2M12 17v2"/></svg></span><span class="t"><b>Зміну</b><small>км, години, Uber за сьогодні</small></span></button>
+      <button class="as-opt" onclick="addGo('exp')"><span class="as-ic" style="background:#3a2226;color:#ef8a95"><svg viewBox="0 0 24 24"><path d="M12 5v14M19 12l-7 7-7-7"/></svg></span><span class="t"><b>Витрату</b><small>заправка, мийка, ремонт, штраф</small></span></button>
+      <button class="as-opt" onclick="addGo('inc')"><span class="as-ic" style="background:#1d3a2e;color:#5fcf98"><svg viewBox="0 0 24 24"><path d="M12 19V5M5 12l7-7 7 7"/></svg></span><span class="t"><b>Дохід</b><small>чайові, бонус, інша платформа</small></span></button>
+      <button class="as-opt" onclick="addGo('pay')"><span class="as-ic" style="background:#252a32;color:#e9ebee"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg></span><span class="t"><b>Платіж</b><small>новий постійний платіж</small></span></button>
+    </div>
+  </div>
 </div>
 
 <!-- ── MODAL ── -->
@@ -5293,6 +5325,18 @@ function showTab(name){
   else if(name==='reports'){ _expandedDay=null; renderReports(); }
   else if(name==='profile') renderProfile();
   dsAnim(document.getElementById('tab-'+name));
+}
+// ── Кнопка «+»: швидкий запис з будь-якого екрана ──
+function openAdd(){ const el=document.getElementById('add-sheet'); el.classList.add('on'); }
+function closeAdd(){ document.getElementById('add-sheet').classList.remove('on'); }
+function addGo(k){
+  closeAdd();
+  if(k==='shift'){ showTab('dash'); editShift(today()); setTimeout(()=>{ const f=document.getElementById('sh-km'); if(f) f.scrollIntoView({block:'center',behavior:'smooth'}); },80); return; }
+  _moneyAdd=true;
+  if(k==='exp'){ _moneyTab='exp'; _expPeriod='once'; }
+  else if(k==='inc'){ _moneyTab='inc'; _incPeriod='once'; }
+  else if(k==='pay'){ _moneyTab='exp'; _expPeriod='month'; }
+  showTab('money');
 }
 // ── Анімації: лише на дії користувача (не на авто-оновлення кожні 30 с) ──
 function dsAnim(el,cls){
