@@ -2692,7 +2692,8 @@ let _repTab='week', _repWeekOff=0;
 function goalSliderHTML(){
   const M=planModel(), minR=planMinRate(M), g=state.settings.dailyGoal||0;
   const maxR=Math.max(3000,Math.ceil(g*1.5/100)*100,Math.ceil(M.avgNet*2/100)*100,Math.ceil(minR*1.3/100)*100);
-  const presets=[['Мінімум',minR],['Середній',Math.round(M.avgNet)]].filter(p=>p[1]>0&&p[1]<=maxR);
+  const E=calcEfficiency(30), avgW=E.days>0?Math.round(E.net/E.days):0;
+  const presets=[['Мінімум',minR],['Середній за зміну',avgW]].filter(p=>p[1]>0&&p[1]<=maxR);
   const mode=state.settings.forecastMode||'avg';
   return `<div class="ds-card ds-pad ds-slider" style="margin-bottom:10px">
     <div class="lbl">Денна ціль · чисті на день</div>
@@ -3043,13 +3044,15 @@ function renderRepMonths(m,pct,progColor,histHTML,years,byYear,monthNames){
 
   // Warning: actual behind projection
   const behindPlan=isCurrentMo&&lastAct&&projPoints.length>0&&lastAct.cum<(projPoints[0]?.v||0)-500;
+  const _var=(m.vc?.total||0)+(m.oneTimeExp||0)+(m.dph||0), _earn=m.gross-_var, _fix=Math.max(0,m.totalCosts-_var);
+  const _cov=_fix>0?Math.max(0,Math.min(100,_earn/_fix*100)):100;
 
   return `
     <div class="ds-card ds-pad" style="margin-bottom:10px">
-      <div class="rep-h"><span style="font-weight:700;color:var(--ds-t2)">${moNames[chartMo.slice(5)]||chartMo.slice(5)} ${chartMo.slice(0,4)}</span><small>покрито ${Math.round(m.pct)}%</small></div>
+      <div class="rep-h"><span style="font-weight:700;color:var(--ds-t2)">${moNames[chartMo.slice(5)]||chartMo.slice(5)} ${chartMo.slice(0,4)}</span><small>покрито ${Math.round(_cov)}%</small></div>
       <div class="mo-big" style="color:${m.net>=0?'var(--mint)':'#ff9aa4'}">${fmtS(m.net)}<small>Kč</small></div>
-      <div class="mo-sub">${m.net>=0?'чистий прибуток місяця':'треба покрити '+fmt(m.totalCosts)+' Kč'}</div>
-      <div class="rh-prog" style="margin-top:12px"><div class="rh-fill" style="width:${Math.max(2,pct).toFixed(0)}%;background:${m.net>=0?'linear-gradient(90deg,#c98a1f,#f3b34a)':'linear-gradient(90deg,#8c3a44,#e5737f)'};"></div></div>
+      <div class="mo-sub">${m.net>=0?'чистий прибуток місяця':'заробили чистими '+fmt(Math.round(_earn))+' з платежів '+fmt(Math.round(_fix))+' Kč'}</div>
+      <div class="rh-prog" style="margin-top:12px"><div class="rh-fill" style="width:${Math.max(2,_cov).toFixed(0)}%;background:${m.net>=0?'linear-gradient(90deg,#c98a1f,#f3b34a)':'linear-gradient(90deg,#8c3a44,#e5737f)'};"></div></div>
     </div>
     <!--SPLIT-->
     <div class="ds-card ds-pad" style="margin-bottom:10px">
@@ -3178,17 +3181,9 @@ function renderRepMonths(m,pct,progColor,histHTML,years,byYear,monthNames){
 
     <!-- STATUS BAR -->
     ${(()=>{
-      if(!behindPlan) return '';
-      // Find nearest unpaid bill and how much per day needed to cover it
-      const urgentBill=calcUpcoming().filter(u=>!isPaid(u.dueDay)).sort((a,b)=>a.daysUntil-b.daysUntil)[0];
-      const nearestName=urgentBill?urgentBill.costs.map(c=>c.name).join(', '):'';
-      const daysLeft=urgentBill?Math.max(1,urgentBill.daysUntil):1;
-      const shortfall=urgentBill?Math.max(0,urgentBill.total-(lastAct?.cum||0)):0;
-      const perDay=urgentBill?Math.ceil(shortfall/daysLeft):dailyTarget;
-      const urgentMsg=urgentBill
-        ?`${nearestName} через ${daysLeft} дн. · треба +${fmt(perDay)} Kč/день`
-        :`Потрібно +${fmt(dailyTarget)} Kč/день`;
-      return `<div class="mo-warn"><b>Відстаєш від плану</b><span>${urgentMsg}</span></div>`;
+      if(!isCurrentMo) return '';
+      const Q=payQueue(); if(!(Q.needCash>0)||!(Q.avgDay>0)||Q.needCash<=Q.avgDay*1.05) return '';
+      return `<div class="mo-warn"><b>Відстаєш від плану</b><span>Щоб устигнути платежі, треба ${fmt(Math.round(Q.needCash/10)*10)} Kč чистими на день, а ви заробляєте ${fmt(Math.round(Q.avgDay))}. Деталі в Плані.</span></div>`;
     })()}
     `;
 }
@@ -4415,9 +4410,10 @@ function flowModel(from,to){
   for(let d=from; d<=to; d=dateAddDays(d,1)){
     const L=shiftDay(d), b=boltForDay(d), u=uberForDay(d), c=boltCashDay(d), P=payoutDates(d);
     if(!(b>0||u>0||(L&&L.km>0))) continue;
-    add(d,'cash',c); add(P.bolt,'bolt',b-c); add(P.uber,'uber',u);
-    const km=L&&L.km>0?L.km:srcKmDay(d);
-    out+=dphForDay(d)+(s.amort>0?km*s.amort:0)+calcVarCosts(km).fuel;
+    const km=L&&L.km>0?L.km:srcKmDay(d), inc=b+u;
+    const res=dphForDay(d)+(s.amort>0?km*s.amort:0), k=inc>0?res/inc:0;   // резерв ПДВ+знос відкладається з грошей, коли вони приходять
+    add(d,'cash',c*(1-k)); add(P.bolt,'bolt',(b-c)*(1-k)); add(P.uber,'uber',u*(1-k));
+    out+=calcVarCosts(km).fuel;                                       // пальне платите одразу
   }
   out+=(state.oneTimeExpenses||[]).filter(e=>e.date>=from&&e.date<=to&&e.name!=='Корекція балансу').reduce((a,e)=>a+e.amount,0);
   return {inflow,out};
@@ -4473,6 +4469,9 @@ function payQueue(){
     if(isFinite(x.perDayCash)) needCash=Math.max(needCash,x.perDayCash);
     x.stCash=(x.amount-x.cashCov)<=0?'ok':(!isFinite(x.perDayCash)||(avgDay>0&&x.perDayCash>avgDay*1.05)?'bad':'warn');
   });
+  // невелику нестачу можна тимчасово покрити з відкладеного на ПДВ і знос (платити їх пізніше)
+  let resLeft=Math.max(0,P.dph+P.amort);
+  q.forEach(x=>{ const sh=x.amount-x.cashCov; if(sh>0.5&&x.stCash==='bad'&&x.cov>=x.amount-0.5&&sh<=resLeft){ x.borrow=sh; x.stCash='warn'; resLeft-=sh; } });
   const lateItem=q.find(x=>x.late>300||((x.amount-x.cashCov)>300&&(!isFinite(x.perDayCash)||(x.perDayCash>x.perDay*1.15&&x.perDayCash-x.perDay>100))));
   return {pool,paid,q,need,needCash,free:left,avgDay,P,start:st.saStart,pending,lateItem,SH};
 }
@@ -4493,9 +4492,10 @@ function setAsideHTML(){
   const cashLeft=N.amount-N.cashCov, pC=cashLeft>0.5?Math.min(99,Math.floor(N.cashCov/N.amount*100)):100;
   // коли прийдуть ще не отримані гроші, зароблені під цей платіж
   const nextBolt=Object.keys(Q.pending).filter(k=>k.endsWith('|bolt')).map(k=>k.split('|')[0]).sort()[0];
-  const nTitle=cashLeft<=0.5?'Покрито':N.late>0?'Зароблено, але гроші прийдуть пізно':N.stCash==='bad'?'Не встигаєте':(pC>=90?'Майже готово':'Встигаєте');
-  const nCol=cashLeft<=0.5?stc.ok:N.late>0?stc.bad:stc[N.stCash];
-  const okLine=cashLeft<=0.5?(N.cov>0&&nextBolt&&nextBolt<=N.date&&N.days>0?`✓ Гроші будуть вчасно: Bolt виплатить у ${wday(nextBolt)}, ${dd(nextBolt)}`:`✓ Гроші на платіж уже є`)
+  const nTitle=N.borrow?'Зароблено, гроші прийдуть пізніше':cashLeft<=0.5?'Покрито':N.late>0?'Зароблено, але гроші прийдуть пізно':N.stCash==='bad'?'Не встигаєте':(pC>=90?'Майже готово':'Встигаєте');
+  const nCol=N.borrow?stc.warn:cashLeft<=0.5?stc.ok:N.late>0?stc.bad:stc[N.stCash];
+  const okLine=N.borrow?`≈ ${r10(N.borrow)} Kč тимчасово візьміть з відкладеного на ПДВ і знос. Повернете з виплати Bolt ${N.lateDate?dd(N.lateDate):'у вівторок'}.`
+    :cashLeft<=0.5?(N.cov>0&&nextBolt&&nextBolt<=N.date&&N.days>0?`✓ Гроші будуть вчасно: Bolt виплатить у ${wday(nextBolt)}, ${dd(nextBolt)}`:`✓ Гроші на платіж уже є`)
     :N.late>0?`⚠ ${r10(N.late)} Kč прийде лише ${N.lateDate?dd(N.lateDate):'після строку'}`
     :`Бракує ${r10(cashLeft)} Kč${cashLeft<400?', вистачить однієї поїздки':''}`;
   // смужка днів: 7 днів назад … 35 днів уперед, з позначками виплат
