@@ -2685,7 +2685,7 @@ function repTabHTML(m,w,byDay,pct,progColor,histHTML,years,byYear,monthNames){
   if(per==='week') return repPeriodCardsHTML()+list;
   const mm=calcMonth(_chartMonth||todayMonth()), pm=Math.min(100,mm.pct);
   const parts=renderRepMonths(mm,pm,pm>=100?'#4fc58c':'#FFC400',histHTML,years,byYear,monthNames).split('<!--SPLIT-->');
-  return parts[0]+repPeriodCardsHTML()+(parts[1]||'')+goalSliderHTML()+list;
+  return repPeriodCardsHTML()+(parts[1]||'')+goalSliderHTML()+list;
 }
 let _repTab='week', _repWeekOff=0;
 // ── Денна ціль (повзунок) — в Історії під «Баланс по днях» ──
@@ -3180,11 +3180,7 @@ function renderRepMonths(m,pct,progColor,histHTML,years,byYear,monthNames){
     </div></div>
 
     <!-- STATUS BAR -->
-    ${(()=>{
-      if(!isCurrentMo) return '';
-      const Q=payQueue(); if(!(Q.needCash>0)||!(Q.avgDay>0)||Q.needCash<=Q.avgDay*1.05) return '';
-      return `<div class="mo-warn"><b>Відстаєш від плану</b><span>Щоб устигнути платежі, треба ${fmt(Math.round(Q.needCash/10)*10)} Kč чистими на день, а ви заробляєте ${fmt(Math.round(Q.avgDay))}. Деталі в Плані.</span></div>`;
-    })()}
+
     `;
 }
 
@@ -4542,7 +4538,6 @@ function setAsideHTML(){
     ${need>0?`<div class="wn-big"><div><div class="l">Треба на день</div><b class="amber">${r10(need)}</b><span class="mut">${need>Q.need*1.05&&Q.need>0?`з урахуванням виплат · без затримок ${r10(Q.need)}`:'чистими, щоб устигнути все'}</span></div>
       <div><div class="l">Ви заробляєте</div><b>${Q.avgDay>0?fmt(Math.round(Q.avgDay)):'—'}</b>${Q.avgDay>0?`<span style="color:${gap>=0?stc.ok:stc.bad}">${gap>=0?'+':'−'}${fmt(Math.abs(Math.round(gap/10)*10))} на день</span>`:'<span class="mut">ще немає даних</span>'}</div></div>`
       :`<div class="wn-big one"><div><div class="l">Усі найближчі платежі покриті</div><b class="green">✓</b></div></div>`}
-    ${warn}
     ${rest?`<div class="wn-list">${rest}</div>`:''}
     ${pend?`<div class="wn-list"><div class="wn-lh">Очікувані надходження</div>${pend}</div>`:''}
     ${Q.free>0?`<div class="wn-free"><div class="l">Вільні гроші<span>усі платежі в черзі покриті</span></div><b>${r10(Q.free)}</b></div>`:''}
