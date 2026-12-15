@@ -894,6 +894,12 @@ input[type=range].ds-rng::-moz-range-thumb{width:30px;height:30px;border-radius:
 .pm-b svg{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .pm-tot{display:flex;justify-content:space-between;padding:13px 0 12px;border-top:1px solid #2f353e;font-size:13.5px;font-weight:700;color:#a3abb6}.pm-tot b{color:#e9ebee}
 .pm-empty{padding:18px 2px;font-size:13.5px;color:#8d96a3;font-weight:600;line-height:1.45}
+.sh-hero{border-radius:26px;padding:18px;margin-bottom:10px;background:linear-gradient(160deg,#2c3038,#1d2127);box-shadow:inset 0 1px 0 rgba(255,255,255,.06),0 18px 36px -20px #000}
+.sh-k{font-size:13.5px;color:#a3abb6;font-weight:700}
+.sh-big{font-size:40px;font-weight:800;letter-spacing:-.035em;margin-top:2px;color:#e9ebee}.sh-big small{font-size:16px;color:#8d96a3;margin-left:5px}
+.sh-st{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-top:12px}
+.sh-st span{display:block;font-size:12px;color:#a3abb6;font-weight:700}.sh-st b{font-size:22px;font-weight:800;color:#e9ebee}
+.sh-sub{font-size:12px;color:#8d96a3;font-weight:700;margin-top:12px}
 </style>
 </head>
 <body>
@@ -1937,20 +1943,28 @@ function ieTap(tid,i){
 function repSegHTML(){
   return `<div class="repseg"><div class="${_repPer==='week'?'on':''}" onclick="_repPer='week';renderReports()">Тиждень</div><div class="${_repPer==='month'?'on':''}" onclick="_repPer='month';renderReports()">Місяць</div></div>`;
 }
+function statHeroHTML(per,R,from){
+  const net=R.inc-R.exp, shifts=R.days.filter(x=>!x.fut&&(x.inc>0||x.km>0)).length;
+  const MON=['Січень','Лютий','Березень','Квітень','Травень','Червень','Липень','Серпень','Вересень','Жовтень','Листопад','Грудень'];
+  const ttl=per==='month'?MON[+from.slice(5,7)-1]:(_repWeekOff===0?'Цей тиждень':'Тиждень');
+  const st=(l,v,c)=>`<div><span>${l}</span><b${c?` style="color:${c}"`:''}>${v}</b></div>`;
+  return `<div class="sh-hero"><div class="sh-k">${per==='month'?ttl+' · чистими':'Чистими за тиждень'}</div>
+    <div class="sh-big">${fmt(Math.round(net))}<small>Kč</small></div>
+    <div class="sh-st">${st('на годину',R.hours>0?fmt(Math.round(net/R.hours)):'—','#f3b34a')}${st('на км',R.km>0?(net/R.km).toFixed(1):'—')}${st('змін',shifts||'—')}</div>
+    <div class="sh-sub">${fmt(Math.round(R.km))} км · ${R.hours?(Math.round(R.hours*10)/10).toString().replace('.',','):0} год · брутто ${fmt(Math.round(R.inc))}</div></div>`;
+}
 function repPeriodCardsHTML(){
   const per=_repTab==='month'?'month':'week', [from,to]=repRange(per), R=repData(from,to), tot=R.bolt+R.uber;
   const gKm=R.km>0?R.inc/R.km:0, nKm=R.km>0?(R.inc-R.exp)/R.km:0;
   const mini=(l,v)=>`<div><span>${l}</span><b>${v}</b></div>`;
   const lbl=per==='week'?(_repWeekOff===0?'цей тиждень':from.slice(8)+'.'+from.slice(5,7)+' – '+to.slice(8)+'.'+to.slice(5,7)):'за місяць';
   return `${per==='week'?`<div class="rep-h" style="margin:2px 2px 10px"><b style="font-size:16px">${_repWeekOff===0?'Цей тиждень':from.slice(8)+'.'+from.slice(5,7)+' – '+to.slice(8)+'.'+to.slice(5,7)}</b><div class="chips"><div class="chip" onclick="shiftRepWeek(-1)">‹ Раніше</div>${_repWeekOff<0?`<div class="chip" onclick="shiftRepWeek(1)">Далі ›</div>`:''}</div></div>`:''}
+  ${statHeroHTML(per,R,from)}
   <div class="ds-card ds-pad" style="margin-bottom:10px"><div class="rep-h"><b>Платформи</b><small>${lbl}</small></div>
     <div style="display:flex;gap:16px;align-items:center">${platDonut(R.bolt,R.uber,92,14)}<div style="flex:1">${platLegend(R.bolt,R.uber)}<div class="rep-note">Uber вводиться вручну, Bolt автоматично</div></div></div></div>
   <div class="ds-card ds-pad" style="margin-bottom:10px"><div class="rep-h"><b>Дохід і витрати</b><small>по днях</small></div>
     ${incExpBars(R.days,96,true)}<div class="iekey"><span><i style="background:#f3b34a"></i>Дохід ${fmt(R.inc)}</span><span><i style="background:#d9606c"></i>Витрати ${fmt(R.exp)}</span>${R.days.some(x=>!x.fut&&x.d<today()&&!(x.inc>0))?`<span><i style="background:#5a6b85"></i>Вихідний</span>`:''}</div></div>
-  <div class="ds-card ds-pad" style="margin-bottom:12px"><div class="rep-h"><b>За період</b></div>
-    <div class="repmini">${mini('Пробіг',R.km?fmt(R.km)+' км':'—')}${mini('Годин',R.hours?Math.round(R.hours):'—')}</div>
-    <div class="reprow"><span>Чисті на км<small>після пального, зносу й ПДВ</small></span><b style="color:var(--mint)">${R.km>0?nKm.toFixed(1)+' Kč':'—'}</b></div>
-    <div class="reprow"><span>Брутто на км</span><b style="color:#8fb7e8">${R.km>0?gKm.toFixed(1)+' Kč':'—'}</b></div></div>`;
+`;
 }
 
 // ── WEEK COMPARE ──
@@ -2705,7 +2719,7 @@ function renderReports(){
   `;
 
   document.getElementById('tab-reports').innerHTML = `
-    <!-- TABS -->
+    <div class="pg-title">Статистика</div>
     <div class="rep-tabs">
       <button class="rep-tab ${_repTab==='week'?'on':''}" onclick="_repTab='week';renderReports();dsAnim(document.getElementById('tab-reports'))">Тиждень</button>
       <button class="rep-tab ${_repTab==='month'?'on':''}" onclick="_repTab='month';renderReports();dsAnim(document.getElementById('tab-reports'))">Місяць</button>
@@ -2744,7 +2758,8 @@ function goalSliderHTML(){
     <div class="row"><b id="gs-rate">${fmt(g)} Kč</b><span>≈ <b id="gs-g" style="font-size:13px;color:var(--gold)">${fmt(toGross(g))}</b> брутто</span></div>
     <input class="ds-rng" id="gs-rng" type="range" min="0" max="${maxR}" step="50" value="${g}" oninput="goalSlide(+this.value)" onchange="goalSlideDone()">
     <div class="ds-presets">${presets.map(p=>`<button onclick="goalSlide(${p[1]});goalSlideDone()">${p[0]}<br><span style="color:var(--ds-t3)">${fmt(p[1])}</span></button>`).join('')}</div>
-    <div style="font-size:12px;color:var(--ds-t3);margin-top:10px;line-height:1.45">${mode==='goal'?'Пунктир на графіку «Баланс по днях» рахується за цією ціллю.':`Графік зараз рахує прогноз «${mode==='avg'?'за середнім':'тільки факт'}». <a href="#" onclick="state.settings.forecastMode='goal';save();renderReports();return false" style="color:var(--gold);font-weight:700">Рахувати за ціллю</a>`}</div>
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:12px"><span style="font-size:12.5px;color:var(--ds-t3);font-weight:700">Пунктир на графіку</span>
+      <div class="wn-seg" style="margin:0">${[['none','Факт'],['avg','Середнє'],['goal','Ціль']].map(x=>`<button class="${mode===x[0]?'on':''}" onclick="state.settings.forecastMode='${x[0]}';save();goalSlideDone()">${x[1]}</button>`).join('')}</div></div>
   </div>`;
 }
 let _gsT=null;
