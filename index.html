@@ -882,6 +882,18 @@ input[type=range].ds-rng::-moz-range-thumb{width:30px;height:30px;border-radius:
 .as-ic{width:42px;height:42px;border-radius:13px;display:grid;place-items:center;flex:none}
 .as-ic svg{width:21px;height:21px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .as-opt .t b{display:block;font-size:16px;font-weight:800}.as-opt .t small{font-size:12.5px;color:#8d96a3;font-weight:600}
+.pg-title{font-size:28px;font-weight:800;letter-spacing:-.03em;margin:4px 2px 14px;color:#e9ebee}
+.pm-h{display:flex;justify-content:space-between;align-items:center;margin:18px 4px 8px}
+.pm-h span{font-size:15px;font-weight:800;color:#e9ebee}
+.pm-h button{border:0;background:none;color:#f3b34a;font:800 14px Manrope,system-ui,sans-serif;cursor:pointer;padding:4px}
+.pm-card{border-radius:24px;background:#1c2026;padding:4px 16px;margin-bottom:14px}
+.pm-it{display:flex;align-items:center;gap:8px;padding:14px 0}.pm-it+.pm-it{border-top:1px solid #272c34}
+.pm-it .t{flex:1;min-width:0}.pm-it .t b{display:block;font-size:16px;font-weight:800}.pm-it .t span{font-size:12.5px;color:#8d96a3;font-weight:700}
+.pm-it .a{font-size:17px;font-weight:800;margin-right:4px}
+.pm-b{width:34px;height:34px;border-radius:11px;border:0;background:#252a32;color:#a3abb6;display:grid;place-items:center;cursor:pointer;flex:none}
+.pm-b svg{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.pm-tot{display:flex;justify-content:space-between;padding:13px 0 12px;border-top:1px solid #2f353e;font-size:13.5px;font-weight:700;color:#a3abb6}.pm-tot b{color:#e9ebee}
+.pm-empty{padding:18px 2px;font-size:13.5px;color:#8d96a3;font-weight:600;line-height:1.45}
 </style>
 </head>
 <body>
@@ -4578,6 +4590,18 @@ function setAsideHTML(){
 }
 function wnScroll(){ const el=document.getElementById('wn-strip'); if(el){ const c=el.children[7]; if(c) el.scrollLeft=c.offsetLeft-el.offsetLeft-4; } }
 function setSaPer(p){ _saPer=p; try{localStorage.setItem('ds_saper',p)}catch(e){} const el=document.getElementById('setaside'); if(el){ el.innerHTML=setAsideHTML(); wnScroll(); } }
+// ── Усі постійні платежі: додати / змінити / видалити ──
+function payManageHTML(){
+  const m=(state.monthlyFixedCosts||[]).slice().sort((a,b)=>(a.dueDay||1)-(b.dueDay||1)), w=state.weeklyFixedCosts||[];
+  const tot=m.reduce((a,c)=>a+c.amount,0)+w.reduce((a,c)=>a+c.amount,0)*4.33;
+  const row=(c,arr,del,sub)=>`<div class="pm-it"><div class="t"><b>${c.name}</b><span>${sub}</span></div><div class="a">${fmt(c.amount)}</div>
+      <button class="pm-b" onclick="editUniItem('${arr}','${c.id}');renderPlan()" aria-label="Змінити"><svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg></button>
+      <button class="pm-b" onclick="${del}('${c.id}');renderPlan()" aria-label="Видалити"><svg viewBox="0 0 24 24"><path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13"/></svg></button></div>`;
+  return `<div class="pm-h"><span>Усі платежі</span><button onclick="addGo('pay')">+ Платіж</button></div>
+    <div class="pm-card">${m.length||w.length?m.map(c=>row(c,'monthlyFixedCosts','delMonthly',`щомісяця, ${c.dueDay||1}-го`)).join('')+w.map(c=>row(c,'weeklyFixedCosts','delWeekly','щотижня')).join('')
+      +`<div class="pm-tot"><span>Разом на місяць</span><b>${fmt(Math.round(tot))} Kč</b></div>`
+      :`<div class="pm-empty">Платежів ще немає. Додайте кредит, лізинг, OSVČ чи інше, що платите регулярно.</div>`}</div>`;
+}
 function renderPlan(){
   try{
     const M=planModel(); _planM=M;
@@ -4590,25 +4614,10 @@ function renderPlan(){
     if(_planTab==='goals') _planTab='money';
     const PT=_planTab;
     document.getElementById('tab-plan').innerHTML=`
-      <div class="pl-chips">${[['money','💰','Гроші'],['work','⚡','Робота']].map(c=>`<button class="pl-chip${PT===c[0]?' on':''}" data-pt="${c[0]}" onclick="setPlanTab('${c[0]}')">${c[1]} ${c[2]}</button>`).join('')}</div>
-      <div class="pl-pane${PT==='money'?' on':''}" data-pt="money">
-        <div id="setaside" style="margin-top:14px">${setAsideHTML()}</div>
-      <div class="ds-card ds-chart"><svg id="pl-chart" viewBox="0 0 400 230"></svg>
-        <div class="ds-res"><div class="ds-inset"><small id="pl-l1">Після платежу</small><b id="pl-r1">—</b></div><div class="ds-inset"><small>Кінець місяця</small><b id="pl-r2">—</b></div></div>
-      </div>
-      ${planOptsHTML()}
-      <div class="ds-sec"><h3>Платежі місяця</h3><span>${monthly.filter(x=>!x.paid).length} з ${monthly.length} попереду</span></div>
-      <div class="ds-card">${monthly.length?monthly.map(x=>{
-        const k=catOf(x.c), left=x.d-M.dayNow;
-        const pill=x.paid?'<span class="ds-pill ok">✓</span>':`<span class="ds-pill warn">${left>0?left+' дн.':(left===0?'сьогодні':'прострочено')}</span>`;
-        return `<div class="ds-li"><span class="ds-ico sm">${CATS[k].ico}</span><div class="t"><b>${x.c.name}</b><span>${x.d}-го числа</span></div><div class="a">−${fmt(x.c.amount)}</div>${pill}</div>`;
-      }).join(''):'<div style="padding:22px;text-align:center;color:var(--ds-t3);font-size:13px;font-weight:600">Щомісячних витрат ще немає. Додай їх у вкладці «Гроші».</div>'}</div>
-      </div>
-      <div class="pl-pane${PT==='work'?' on':''}" data-pt="work">
-        <div class="pl-q">Скільки я реально заробляю</div>
-      ${effCardHTML()}
-      </div>`;
-    planDraw(_planRate); wnScroll();
+      <div class="pg-title">Платежі</div>
+      <div id="setaside">${setAsideHTML()}</div>
+      ${payManageHTML()}`;
+    wnScroll();
   }catch(err){
     document.getElementById('tab-plan').innerHTML=`<div style="padding:20px;color:#FF453A;font-size:12px;">Помилка плану: ${err.message}</div>`;
     console.error('renderPlan error:',err);
