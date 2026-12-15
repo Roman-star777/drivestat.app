@@ -4537,12 +4537,12 @@ function payQueue(){
     x.cashCov=Math.min(x.amount,av,x.cov+1e-9); x.late=Math.max(0,x.cov-x.cashCov);
     prevAmt+=x.amount; cumC+=x.amount-x.cashCov;
     // скільки чистого заробітку з майбутніх днів встигне прийти до строку
-    let cap=0, lateAmt=0, lateDate=null;
+    let cap=0, lateAmt=0, lateDate=null, wdAll=0;
     for(let d=workedToday?dateAddDays(td,1):td; d<x.date; d=dateAddDays(d,1)){
       const P=payoutDates(d), f=SH.cash+(P.uber<=x.date?SH.uber:0)+(P.bolt<=x.date?SH.bolt:0);
-      cap+=f*6/7; if(P.bolt>x.date){ lateAmt+=SH.bolt*6/7; lateDate=lateDate&&lateDate<P.bolt?lateDate:P.bolt; }
+      cap+=f*6/7; wdAll+=6/7; if(P.bolt>x.date){ lateAmt+=SH.bolt*6/7; lateDate=lateDate&&lateDate<P.bolt?lateDate:P.bolt; }
     }
-    x.cap=cap; x.capLate=lateAmt; x.lateDate=lateDate||(x.late>0?Object.keys(F.inflow).filter(k=>k>x.date).sort()[0]:null);
+    x.cap=cap; x.capLate=lateAmt; x.short=Math.max(0,(x.cov-x.cashCov)+(wdAll>0?x.left*lateAmt/wdAll:0)); x.lateDate=lateDate||(x.late>0?Object.keys(F.inflow).filter(k=>k>x.date).sort()[0]:null);
     x.perDayCash=cumC>0?(cap>0.25?cumC/cap:Infinity):0;
     if(isFinite(x.perDayCash)) needCash=Math.max(needCash,x.perDayCash);
     x.stCash=(x.amount-x.cashCov)<=0?'ok':(!isFinite(x.perDayCash)||(avgDay>0&&x.perDayCash>avgDay*1.05)?'bad':'warn');
@@ -4570,28 +4570,28 @@ function setAsideHTML(){
   const cashLeft=N.amount-N.cashCov, pC=cashLeft>0.5?Math.min(99,Math.floor(N.cashCov/N.amount*100)):100;
   // коли прийдуть ще не отримані гроші, зароблені під цей платіж
   const nextBolt=Object.keys(Q.pending).filter(k=>k.endsWith('|bolt')).map(k=>k.split('|')[0]).sort()[0];
-  const nTitle=N.borrow?'Зароблено, гроші прийдуть пізніше':cashLeft<=0.5?'Покрито':N.late>0?'Зароблено, але гроші прийдуть пізно':N.stCash==='bad'?'Не встигаєте':(pC>=90?'Майже готово':'Встигаєте');
-  const nCol=N.borrow?stc.warn:cashLeft<=0.5?stc.ok:N.late>0?stc.bad:stc[N.stCash];
-  const okLine=N.borrow?`≈ ${r10(N.borrow)} Kč тимчасово візьміть з відкладеного на ПДВ і знос. Повернете з виплати Bolt ${N.lateDate?dd(N.lateDate):'у вівторок'}.`
-    :cashLeft<=0.5?(N.cov>0&&nextBolt&&nextBolt<=N.date&&N.days>0?`✓ Гроші будуть вчасно: Bolt виплатить у ${wday(nextBolt)}, ${dd(nextBolt)}`:`✓ Гроші на платіж уже є`)
-    :N.late>0?`⚠ ${r10(N.late)} Kč прийде лише ${N.lateDate?dd(N.lateDate):'після строку'}`
-    :`Бракує ${r10(cashLeft)} Kč${cashLeft<400?', вистачить однієї поїздки':''}`;
+  const nTitle=N.left<=0.5?'Покрито':N.st==='bad'?'Не встигаєте заробити':(pE>=90?'Майже готово':'Встигаєте');
+  const nCol=stc[N.st];
+  const lateD=N.lateDate?dd(N.lateDate):(nextBolt?dd(nextBolt):'');
+  const shortTxt=N.short>50?`<span style="color:#f3b34a">У день платежу може бракувати ≈ ${r10(N.short)} Kč${lateD?`: Bolt прийде ${lateD}`:''}.${N.borrow?' Можна тимчасово взяти з відкладеного на ПДВ і знос.':''}</span>`:'';
+  const okLine=N.left>0.5?`Ще заробити ${r10(N.left)} Kč. ${shortTxt}`
+    :shortTxt||(nextBolt&&nextBolt<=N.date&&N.days>0&&cashLeft>0.5?`✓ Гроші будуть вчасно: Bolt виплатить у ${wday(nextBolt)}, ${dd(nextBolt)}`:`✓ Гроші на платіж уже є`);
   // смужка днів: 7 днів назад … 35 днів уперед, з позначками виплат
   const costs=(state.monthlyFixedCosts||[]).filter(c=>c.amount>0&&c.dueDay);
   const firstOf={}; Q.q.forEach(x=>firstOf[x.name+'|'+x.date]=x);
   const strip=Array.from({length:43},(_,k)=>{const i=k-7, d=dateAddDays(td,i), dt=new Date(d+'T12:00:00'), wd=dt.getDay();
     const pc=costs.find(c=>dueDate(dt.getFullYear(),dt.getMonth()+1,c.dueDay)===d);
-    const q=pc&&firstOf[pc.name+'|'+d]; const col=pc?(q?stc[q.stCash]:'#5a6270'):'';
+    const q=pc&&firstOf[pc.name+'|'+d]; const col=pc?(q?stc[q.st]:'#5a6270'):'';
     const po=i>=0&&wd===1&&Q.SH.uber>0.02?'<i class="po u">U</i>':i>=0&&wd===2&&Q.SH.bolt>0.02?'<i class="po">B</i>':'';
     return `<div class="${i===0?'td':''}${i<0?' past':''}${pc?' p':''}"${pc?` style="--c:${col}" title="${pc.name} ${fmt(pc.amount)}"`:''}>${po}${WD[wd]}<b>${dt.getDate()}</b>${dt.getDate()===1||i===-7?`<em>${MON[dt.getMonth()]}</em>`:''}</div>`;}).join('');
-  const need=Q.needCash>0?Q.needCash:0, gap=Q.avgDay-need;
-  const rest=Q.q.slice(1).map(x=>{const dt=new Date(x.date+'T12:00:00'), cl=x.amount-x.cashCov;
-    const pc=cl>0.5?Math.min(99,Math.floor(x.cashCov/x.amount*100)):100;
-    const sub=cl<=0.5?`<span style="color:${stc.ok}">покрито</span>`
-      :x.late>0?`<span style="color:${stc.bad}">зароблено ${Math.floor(x.cov/x.amount*100)}%, частина прийде пізно</span>`
-      :x.stCash==='bad'?`<span style="color:${stc.bad}">не встигаєте · ще ${fmt(Math.round(cl))}</span>`
-      :`<span class="mut">через ${x.days} ${dword(x.days)}${x.cashCov>0?' · є '+fmt(Math.round(x.cashCov)):''}</span>`;
-    return `<div class="wn-it"><div class="wn-dd"><b>${dt.getDate()}</b><span>${MON[dt.getMonth()]}</span></div><div class="t"><b>${x.name}</b>${sub}<div class="wn-pb"><i style="width:${pc}%;background:${stc[x.stCash]}"></i></div></div><div class="a">${fmt(x.amount)}<span>${pc}%</span></div></div>`;}).join('');
+  const need=Q.need>0?Q.need:0, gap=Q.avgDay-need;
+  const rest=Q.q.slice(1).map(x=>{const dt=new Date(x.date+'T12:00:00');
+    const pc=x.left>0.5?Math.min(99,Math.floor(x.cov/x.amount*100)):100;
+    const sub=(x.left<=0.5?`<span style="color:${stc.ok}">покрито</span>`
+      :x.st==='bad'?`<span style="color:${stc.bad}">не встигаєте заробити · ще ${fmt(Math.round(x.left))}</span>`
+      :`<span class="mut">через ${x.days} ${dword(x.days)}${x.cov>0?' · є '+fmt(Math.round(x.cov)):''}</span>`)
+      +(x.short>50?`<span style="display:block;color:#f3b34a">у день платежу може бракувати ≈ ${r10(x.short)}</span>`:'');
+    return `<div class="wn-it"><div class="wn-dd"><b>${dt.getDate()}</b><span>${MON[dt.getMonth()]}</span></div><div class="t"><b>${x.name}</b>${sub}<div class="wn-pb"><i style="width:${pc}%;background:${stc[x.st]}"></i></div></div><div class="a">${fmt(x.amount)}<span>${pc}%</span></div></div>`;}).join('');
   // попередження про затримку виплат
   const L=Q.lateItem; let warn='';
   if(L){ const boltAfter=L.lateDate||dateAddDays(L.date,1);
@@ -4617,7 +4617,7 @@ function setAsideHTML(){
     </div>
     <div class="wn-strip" id="wn-strip">${strip}</div>
     <div class="wn-lg"><span style="--c:#c7b6ff">U — виплата Uber</span><span style="--c:#5fcf98">B — виплата Bolt</span></div>
-    ${need>0?`<div class="wn-big"><div><div class="l">Треба на день</div><b class="amber">${r10(need)}</b><span class="mut">${need>Q.need*1.05&&Q.need>0?`з урахуванням виплат · без затримок ${r10(Q.need)}`:'чистими, щоб устигнути все'}</span></div>
+    ${need>0?`<div class="wn-big"><div><div class="l">Треба на день</div><b class="amber">${r10(need)}</b><span class="mut">чистими, щоб покрити всі платежі</span></div>
       <div><div class="l">Ви заробляєте</div><b>${Q.avgDay>0?fmt(Math.round(Q.avgDay)):'—'}</b>${Q.avgDay>0?`<span style="color:${gap>=0?stc.ok:stc.bad}">${gap>=0?'+':'−'}${fmt(Math.abs(Math.round(gap/10)*10))} на день</span>`:'<span class="mut">ще немає даних</span>'}</div></div>`
       :`<div class="wn-big one"><div><div class="l">Усі найближчі платежі покриті</div><b class="green">✓</b></div></div>`}
     ${rest?`<div class="wn-list">${rest}</div>`:''}
