@@ -900,6 +900,14 @@ input[type=range].ds-rng::-moz-range-thumb{width:30px;height:30px;border-radius:
 .sh-st{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-top:12px}
 .sh-st span{display:block;font-size:12px;color:#a3abb6;font-weight:700}.sh-st b{font-size:22px;font-weight:800;color:#e9ebee}
 .sh-sub{font-size:12px;color:#8d96a3;font-weight:700;margin-top:12px}
+.op-seg{margin:0 0 12px!important;display:flex!important}.op-seg button{flex:1;padding:9px 0!important;font-size:13.5px!important}
+.op-mini{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:6px}
+.op-mini div{background:#1c2026;border-radius:20px;padding:13px 15px}.op-mini span{display:block;font-size:12px;color:#8d96a3;font-weight:700}.op-mini b{font-size:22px;font-weight:800}
+.op-d{font-size:13.5px;font-weight:800;color:#a3abb6;margin:16px 4px 8px}
+.op-ic{width:38px;height:38px;border-radius:12px;display:grid;place-items:center;flex:none;font-weight:800;font-size:14px}
+.op-ic svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:2.1;stroke-linecap:round;stroke-linejoin:round}
+.op-add{margin-bottom:14px}.op-addh{display:flex;justify-content:space-between;align-items:center;margin:0 4px 8px}.op-addh b{font-size:17px;font-weight:800}
+.op-addh button{border:0;background:none;color:#8d96a3;font:800 13.5px Manrope,system-ui;cursor:pointer}
 </style>
 </head>
 <body>
@@ -1217,7 +1225,7 @@ const T = {
        basePoint:"⚓ БАЗОВА ТОЧКА (відпустка / нероб. поїздка)",
        basePointHint:"Введи показник одометра на сьогодні. Пробіг далі рахується з км, які ти записуєш у зміні.",
        saveBtn:"✓ Зберегти", resetBtn:"× Скинути", activeBase:"Активна база",
-       taxSection:"ПОДАТКИ", dph:"ДПГ (DPH)", incomeTax:"Податок з доходу",
+       taxSection:"ПОДАТКИ", dph:"ПДВ (DPH)", incomeTax:"Податок з доходу",
        enabled:"Увімкнено", disabled:"Вимкнено", phOdoKm:"напр. 45230 км",
        onHand:"НА РУКАХ ЗАРАЗ", goalToday:"ЦІЛЬ СЬОГОДНІ", netMonth:"NETTO МІСЯЦЯ", potential:"ПОТЕН-ЦІАЛ",
        coverage:"Покриття", insight1:"Заробляй", insight2:"Kč/день — закриєш місяць. Залишилось",
@@ -2009,7 +2017,7 @@ function scheduleNotif(){
   setTimeout(()=>{
     if(Notification.permission==='granted'){
       new Notification('DriveStat 🚕',{
-        body:'Не забудь ввести показник одометра за сьогодні!',
+        body:'Не забудьте записати зміну: км, години й Uber.',
         icon:'data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><text y=".9em" font-size="90">🚕</text></svg>'
       });
     }
@@ -3746,7 +3754,7 @@ function addExpenseUni(){
     (state.oneTimeExpenses=state.oneTimeExpenses||[]).push({id:Date.now()+'',name:n,amount:a,date:d,cat:_expCat});
   }
   _expCat='other'; _expCatManual=false;
-  save(); showToast(t('added')); renderProfile(); renderDash();
+  _moneyAdd=false; save(); showToast(t('added')); renderProfile(); renderDash(); if(curTab==='plan') renderPlan();
 }
 
 // ── ЄДИНЕ ДОДАВАННЯ ДОХОДУ (за обраним періодом) ──
@@ -3763,7 +3771,7 @@ function addIncomeUni(){
     const d=document.getElementById('uni-inc-date')?.value||today();
     (state.oneTimeIncome=state.oneTimeIncome||[]).push({id:Date.now()+'',name:n,amount:a,date:d});
   }
-  save(); showToast(t('added')); renderProfile(); renderDash();
+  _moneyAdd=false; save(); showToast(t('added')); renderProfile(); renderDash(); if(curTab==='plan') renderPlan();
 }
 
 function renderProfile(){ if(curTab==='money') return renderMoney(); return renderProfileMain(); }
@@ -3792,17 +3800,11 @@ function renderProfileMain(){
 
   // ── RENDER ──
   document.getElementById('tab-profile').innerHTML = `
+    <div class="pg-title">Налаштування</div>
     <!-- USER CARD -->
     <div class="usr-card">
       <div class="usr-av">${(state.user||'?').split(' ').map(w=>w[0]).join('').slice(0,2)}</div>
       <div><div class="usr-name">${state.user}</div><div class="usr-role">DriveStat · ${isAdmin()?'Admin':'Driver'}</div></div>
-    </div>
-
-    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;">
-      <span class="sec-lbl" style="margin:0;">${t('langLabel')}</span>
-      <div style="display:inline-flex;padding:3px;border-radius:12px;background:rgba(0,0,0,.35);box-shadow:inset 0 2px 5px rgba(0,0,0,.5);gap:2px;">
-        ${langs.map(l=>{const on=(s.lang||'uk')===l.c;return `<button onclick="setLang('${l.c}')" aria-label="${l.n}" style="padding:6px 11px;border-radius:9px;font-size:12px;font-weight:800;cursor:pointer;font-family:inherit;border:none;background:${on?'linear-gradient(180deg,#ffd582,#d9962c)':'none'};color:${on?'#2a1c00':'rgba(255,255,255,.5)'};">${l.f} ${l.n}</button>`}).join('')}
-      </div>
     </div>
 
     ${`
@@ -3854,6 +3856,27 @@ function renderProfileMain(){
         <label class="tog"><input type="checkbox" ${s.dphEnabled?'checked':''} onchange="toggleDph(this.checked)"><span class="tog-sl"></span></label></div>
       <div class="st-card"><div><div class="st-lbl">${t('incomeTax')}</div><div class="st-hint">${s.incomeTaxEnabled?`${s.incomeTaxRate||15}%`:'Вимкнено'}</div></div>
         <label class="tog"><input type="checkbox" ${s.incomeTaxEnabled?'checked':''} onchange="toggleTax(this.checked)"><span class="tog-sl"></span></label></div>
+      <div class="sec-lbl" style="margin-top:16px;">Дні виплат</div>
+      <div class="st-card" style="flex-direction:column;align-items:stretch;gap:10px">
+        ${[['payDayUber','Uber',1],['payDayBolt','Bolt',2]].map(([k,n,def])=>`<div style="display:flex;align-items:center;justify-content:space-between;gap:10px"><div class="st-lbl">${n} платить у</div>
+          <div class="wn-seg" style="margin:0">${['Пн','Вт','Ср','Чт','Пт'].map((w,i)=>`<button class="${(s[k]||def)===i+1?'on':''}" onclick="state.settings.${k}=${i+1};save();renderProfile()">${w}</button>`).join('')}</div></div>`).join('')}
+        <div class="st-hint">За тиждень пн–нд, що минув. Від цього залежить, чи встигнуть гроші до строку платежу.</div>
+      </div>
+      <div class="sec-lbl" style="margin-top:16px;">Нагадування</div>
+      <div class="st-card"><div><div class="st-lbl">Записати зміну</div><div class="st-hint">${s.notifEnabled?'щодня о '+s.notifHour+':00 · коли додаток відкритий':'вимкнено'}</div></div>
+        <div style="display:flex;align-items:center;gap:8px">${s.notifEnabled?`<select onchange="state.settings.notifHour=+this.value;save();renderProfile()" style="background:#13161b;color:#e9ebee;border:1px solid #2b313a;border-radius:9px;padding:6px 8px;font:700 13px Manrope,system-ui">${[12,13,14,15,16,18,20,21,22].map(h=>`<option value="${h}" ${s.notifHour===h?'selected':''}>${h}:00</option>`).join('')}</select>`:''}
+        <label class="tog"><input type="checkbox" ${s.notifEnabled?'checked':''} onchange="if(this.checked){requestNotifPermission()}else{state.settings.notifEnabled=false;save();renderProfile()}"><span class="tog-sl"></span></label></div></div>
+      <div class="sec-lbl" style="margin-top:16px;">Місяць</div>
+      <div class="st-card"><div><div class="st-lbl">Перенос залишку</div><div class="st-hint">${s.rolloverEnabled?'залишок місяця переходить у наступний':'кожен місяць з нуля'}</div></div>
+        <label class="tog"><input type="checkbox" ${s.rolloverEnabled?'checked':''} onchange="toggleRollover(this.checked);renderProfile()"><span class="tog-sl"></span></label></div>
+      <div style="margin-top:16px">    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;">
+      <span class="sec-lbl" style="margin:0;">${t('langLabel')}</span>
+      <div style="display:inline-flex;padding:3px;border-radius:12px;background:rgba(0,0,0,.35);box-shadow:inset 0 2px 5px rgba(0,0,0,.5);gap:2px;">
+        ${langs.map(l=>{const on=(s.lang||'uk')===l.c;return `<button onclick="setLang('${l.c}')" aria-label="${l.n}" style="padding:6px 11px;border-radius:9px;font-size:12px;font-weight:800;cursor:pointer;font-family:inherit;border:none;background:${on?'linear-gradient(180deg,#ffd582,#d9962c)':'none'};color:${on?'#2a1c00':'rgba(255,255,255,.5)'};">${l.f} ${l.n}</button>`}).join('')}
+      </div>
+    </div>
+
+      </div>
       <button class="btn-logout" onclick="logout()" style="margin-top:14px;">${t('logout')}</button>
     `}
   `;
@@ -4457,7 +4480,8 @@ function saCfg(){
 }
 function dueDate(y,m,day){ const last=new Date(y,m,0).getDate(); return `${y}-${String(m).padStart(2,'0')}-${String(Math.min(day,last)).padStart(2,'0')}`; }
 // ── Коли гроші реально приходять: готівка одразу, Uber — пн, Bolt — вт за минулий тиждень (пн–нд) ──
-function payoutDates(d){ const dt=new Date(d+'T12:00:00'), dow=(dt.getDay()+6)%7, mon=dateAddDays(d,-dow); return {uber:dateAddDays(mon,7), bolt:dateAddDays(mon,8), wk:mon}; }
+function payoutDates(d){ const dt=new Date(d+'T12:00:00'), dow=(dt.getDay()+6)%7, mon=dateAddDays(d,-dow), st=state.settings;
+  return {uber:dateAddDays(mon,6+(st.payDayUber||1)), bolt:dateAddDays(mon,6+(st.payDayBolt||2)), wk:mon}; }
 function boltCashDay(d){ return ordersForDay(d).filter(o=>o.payment_method==='cash').reduce((a,o)=>a+(o.order_price?.ride_price||0),0); }
 function flowModel(from,to){
   const s=state.settings, inflow={}; let out=0;
@@ -4681,50 +4705,38 @@ function planDraw(r){
 
 // ── ГРОШІ: витрати і доходи в одному місці ──
 let _moneyTab='exp', _moneyAdd=false;
+let _opsF='all';
 function renderMoney(){
   try{
-    const mo=todayMonth(), m=calcMonth(), st=state.settings;
+    const td=today(), mo=todayMonth(), from=dateAddDays(td,-60);
     const isExp=_moneyTab==='exp';
-    const paid=(state.paidExpenses||[]).filter(p=>p.month===mo).reduce((a,p)=>a+p.amount,0);
-    let head='';
-    if(isExp){
-      const bars=[];
-      if(st.fuelEnabled&&m.vc.fuel>0) bars.push({val:m.vc.fuel,cat:'auto'});
-      if(st.amort>0&&m.vc.amort>0) bars.push({val:m.vc.amort,cat:'auto'});
-      (state.monthlyFixedCosts||[]).forEach(c=>{ if(monthlyCountsInMonth(c,mo)) bars.push({val:c.amount,cat:catOf(c)}); });
-      (state.weeklyFixedCosts||[]).forEach(c=>bars.push({val:c.amount*4.33,cat:catOf(c)}));
-      (state.oneTimeExpenses||[]).filter(e=>e.date?.startsWith(mo)&&e.name!=='Корекція балансу').forEach(c=>bars.push({val:c.amount,cat:catOf(c)}));
-      if(m.dph>0) bars.push({val:m.dph,cat:'tax'});
-      const tot=bars.reduce((a,b)=>a+b.val,0);
-      const by={}; bars.forEach(b=>by[b.cat]=(by[b.cat]||0)+b.val);
-      const groups=CAT_ORDER.filter(k=>by[k]>0).sort((a,b)=>by[b]-by[a]);
-      head=`<div class="ds-card ds-pad">
-        <div style="display:flex;justify-content:space-between;align-items:flex-end;gap:10px">
-          <div><div style="font-size:12px;color:var(--ds-t3);font-weight:700">Витрати місяця</div><div class="ds-big2">${fmt(tot)}<small>Kč</small></div></div>
-          <div style="text-align:right"><div style="font-size:12px;color:var(--ds-t3);font-weight:700">Сплачено</div><div style="font-size:20px;font-weight:800;color:var(--mint);margin-top:6px">${fmt(paid)}</div></div>
-        </div>
-        ${tot>0?`<div class="ds-stack">${groups.map(k=>`<i style="width:${by[k]/tot*100}%;background:${CATS[k].col}"></i>`).join('')}</div>
-        <div class="ds-leg">${groups.map(k=>`<span style="color:${CATS[k].col}">● ${catName(k)} ${Math.round(by[k]/tot*100)}%</span>`).join('')}</div>`:''}
-        ${m.dph>0?`<div style="margin-top:10px;font-size:11.5px;color:var(--ds-t3);font-weight:600">У витратах є ПДВ ${st.dphRate||21}% (reverse charge): ${fmt(m.dph)} Kč</div>`:''}
-      </div>`;
-    } else {
-      const oneInc=(state.oneTimeIncome||[]).filter(e=>e.date&&e.date.startsWith(mo)).reduce((a,e)=>a+e.amount,0);
-      const rec=(state.recurringIncome||[]).reduce((a,e)=>a+e.amount,0);
-      const uber=(state.oneTimeIncome||[]).filter(e=>e.date&&e.date.startsWith(mo)&&/uber|убер/i.test(e.name||'')).reduce((a,e)=>a+e.amount,0);
-      const other=Math.max(0,rec+oneInc-uber), bolt=m.boltGross, tot=bolt+uber+other;
-      head=`<div class="ds-card ds-pad">
-        <div style="font-size:12px;color:var(--ds-t3);font-weight:700">Доходи місяця</div><div class="ds-big2">${fmt(tot)}<small>Kč</small></div>
-        ${tot>0?`<div class="ds-stack"><i style="width:${bolt/tot*100}%;background:#f3b34a"></i><i style="width:${uber/tot*100}%;background:#a98bff"></i><i style="width:${other/tot*100}%;background:#ffc857"></i></div>
-        <div class="ds-leg"><span style="color:#f3b34a">● Bolt ${fmt(bolt)}</span><span style="color:#a98bff">● Uber ${fmt(uber)}</span>${other>0?`<span style="color:#ffc857">● Інше ${fmt(other)}</span>`:''}</div>`:''}
-      </div>`;
-    }
+    const inc=(state.oneTimeIncome||[]).map(e=>({...e,k:'inc'})), exp=(state.oneTimeExpenses||[]).map(e=>({...e,k:'exp'}));
+    const incM=inc.filter(e=>e.date?.startsWith(mo)&&e.name!=='Корекція балансу').reduce((a,e)=>a+e.amount,0);
+    const expM=exp.filter(e=>e.date?.startsWith(mo)&&e.name!=='Корекція балансу').reduce((a,e)=>a+e.amount,0);
+    let items=[...inc,...exp].filter(e=>e.date&&e.date>=from&&(_opsF==='all'||e.k===_opsF)).sort((a,b)=>b.date.localeCompare(a.date)||String(b.id).localeCompare(String(a.id)));
+    const dl=d=>{const t=new Date(d+'T12:00:00'); const s=t.toLocaleDateString('uk-UA',{weekday:'long',day:'numeric',month:'long'}); return d===td?'Сьогодні':d===dateAddDays(td,-1)?'Вчора':s.charAt(0).toUpperCase()+s.slice(1);};
+    const ico=e=>{ if(/uber|убер/i.test(e.name||'')) return '<span class="op-ic" style="background:#2a2540;color:#c7b6ff">U</span>';
+      if(e.k==='inc') return '<span class="op-ic" style="background:#1d3a2e;color:#5fcf98"><svg viewBox="0 0 24 24"><path d="M12 19V5M5 12l7-7 7 7"/></svg></span>';
+      const C=CATS[catOf(e)]; return `<span class="op-ic" style="background:${C.col}22;color:${C.col}"><svg viewBox="0 0 24 24"><path d="M12 5v14M19 12l-7 7-7-7"/></svg></span>`; };
+    const sub=e=>String(e.id).startsWith('uber-')?'із запису зміни':e.name==='Корекція балансу'?'корекція':e.k==='exp'?catName(catOf(e)):'дохід';
+    let html='', last='';
+    items.forEach(e=>{ if(e.date!==last){ if(last) html+='</div>'; html+=`<div class="op-d">${dl(e.date)}</div><div class="pm-card">`; last=e.date; }
+      const arr=e.k==='inc'?'oneTimeIncome':'oneTimeExpenses', del=e.k==='inc'?'deleteOneTimeIncome':'deleteOneTimeExpense';
+      html+=`<div class="pm-it">${ico(e)}<div class="t"><b>${e.name}</b><span>${sub(e)}</span></div><div class="a" style="color:${e.k==='inc'?'#5fcf98':'#e9ebee'}">${e.k==='inc'?'+':'−'}${fmt(Math.round(e.amount))}</div>
+        <button class="pm-b" onclick="editUniItem('${arr}','${e.id}');renderMoney()" aria-label="Змінити"><svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg></button>
+        <button class="pm-b" onclick="${del}('${e.id}');renderMoney()" aria-label="Видалити"><svg viewBox="0 0 24 24"><path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13"/></svg></button></div>`; });
+    if(last) html+='</div>';
+    const rec=state.recurringIncome||[];
     document.getElementById('tab-money').innerHTML=`
-      <div class="ds-sec" style="margin-top:6px"><h3>Гроші</h3><span>${monthNameUk()}</span></div>
-      <div class="ds-seg"><button class="${isExp?'on':''}" onclick="_moneyTab='exp';renderMoney()">Витрати</button><button class="${isExp?'':'on'}" onclick="_moneyTab='inc';renderMoney()">Доходи</button></div>
-      ${head}
-      ${_moneyAdd?uniAddForm(isExp?'exp':'inc'):periodSeg(isExp?'exp':'inc',isExp?_expPeriod:_incPeriod)}
-      ${uniList(isExp?'exp':'inc')}
-      <button class="ds-fab" onclick="_moneyAdd=!_moneyAdd;renderMoney()" aria-label="Додати">${_moneyAdd?'×':'+'}</button>`;
+      <div class="pg-title">Операції</div>
+      ${_moneyAdd?`<div class="op-add"><div class="op-addh"><b>${isExp?'Нова витрата':'Новий дохід'}</b><button onclick="_moneyAdd=false;renderMoney()">Скасувати</button></div>${uniAddForm(isExp?'exp':'inc')}</div>`:''}
+      <div class="wn-seg op-seg">${[['all','Усі'],['inc','Доходи'],['exp','Витрати']].map(x=>`<button class="${_opsF===x[0]?'on':''}" onclick="_opsF='${x[0]}';renderMoney()">${x[1]}</button>`).join('')}</div>
+      <div class="op-mini"><div><span>Доходи вручну, ${monthNameUk()}</span><b style="color:#5fcf98">+${fmt(Math.round(incM))}</b></div><div><span>Витрати, ${monthNameUk()}</span><b>−${fmt(Math.round(expM))}</b></div></div>
+      ${html||`<div class="pm-card"><div class="pm-empty">${_opsF==='exp'?'Витрат за останні 2 місяці немає. Заправку, мийку чи ремонт додайте через «+».':'Записів поки немає. Додайте через «+» у меню.'}</div></div>`}
+      <div class="pm-h"><span>Постійні доходи</span><button onclick="_moneyTab='inc';_incPeriod='month';_moneyAdd=true;renderMoney();document.getElementById('content').scrollTop=0">+ Додати</button></div>
+      <div class="pm-card">${rec.length?rec.map(c=>`<div class="pm-it"><div class="t"><b>${c.name}</b><span>щомісяця, ${c.dueDay||1}-го</span></div><div class="a" style="color:#5fcf98">+${fmt(c.amount)}</div>
+        <button class="pm-b" onclick="editUniItem('recurringIncome','${c.id}');renderMoney()"><svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg></button>
+        <button class="pm-b" onclick="delRecurring('${c.id}');renderMoney()"><svg viewBox="0 0 24 24"><path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13"/></svg></button></div>`).join(''):`<div class="pm-empty">Немає. Сюди — те, що приходить щомісяця поза таксі.</div>`}</div>`;
   }catch(err){
     document.getElementById('tab-money').innerHTML=`<div style="padding:20px;color:#FF453A;font-size:12px;">Помилка: ${err.message}</div>`;
     console.error('renderMoney error:',err);
