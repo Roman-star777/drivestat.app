@@ -5214,7 +5214,7 @@ function hDone(){ _hEdit=false; hSave(); homeRerender(); }
 function hHide(id){ state.settings.homeTiles=state.settings.homeTiles.filter(x=>x.id!==id); hPack(state.settings.homeTiles,null); hSave(); homeRerender(); }
 function hAdd(id){ const a=hTiles(), t=hMk(id,H_META[id].def), p=hSlot(a,t.w,t.h); t.x=p.x; t.y=p.y; a.push(t); hSave(); homeRerender(id); }
 function hPreset(k){ state.settings.homeTiles=hBuild(H_PRESETS[k].t); hSave(); homeRerender(); }
-const H_ACT={cash:()=>toggleBalanceEdit(),today:()=>showTab('plan'),week:()=>showTab('reports'),pay:()=>showTab('plan'),shift:()=>toggleShift(),eff:()=>showTab('plan'),fc:()=>showTab('plan'),run:()=>showTab('plan')};
+const H_ACT={cash:()=>toggleBalanceEdit(),today:()=>showTab('reports'),week:()=>showTab('reports'),pay:()=>showTab('plan'),shift:()=>toggleShift(),eff:()=>showTab('reports'),fc:()=>showTab('plan'),run:()=>showTab('plan')};
 
 // ── жести: довге натискання → режим редагування; у ньому — перетягування ──
 function initHomeGrid(){
