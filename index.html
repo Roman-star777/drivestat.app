@@ -2382,15 +2382,23 @@ function showApp(){
   document.getElementById('h-name').textContent=state.user;
   document.getElementById('h-brand').textContent=isAdmin()?'BOLT · ФЛОТ':'BOLT · МОЇ ПОЇЗДКИ';
   renderAll();
-  // Auto-sync every 30 seconds
+  // Auto-sync: одразу при відкритті, при поверненні в додаток і кожні 30 с, поки він відкритий
   if(!window._autoSyncInterval){
-    window._autoSyncInterval=setInterval(()=>{ if(state.user) syncBolt(true); }, 30000);
+    window._autoSyncInterval=setInterval(()=>{ if(state.user && !document.hidden) syncBolt(true); }, 30000);
+    const resume=()=>{ if(state.user && !document.hidden && Date.now()-(window._lastSyncTs||0)>5000) syncBolt(true); };
+    document.addEventListener('visibilitychange',resume);
+    window.addEventListener('focus',resume);
+    window.addEventListener('pageshow',resume);
+    window.addEventListener('online',resume);
   }
+  if(state.user) syncBolt(true);
 }
 async function logout(){ await _sb.auth.signOut(); state.user=null; localStorage.removeItem("ds3"); location.reload(); }
 
 // ── SYNC ──
 async function syncBolt(silent=false){
+  if(window._syncBusy) return;
+  window._syncBusy=true; window._lastSyncTs=Date.now();
   const btn=document.getElementById('sync-btn');
   const dot=document.getElementById('sdot');
   if(!silent){
@@ -2415,6 +2423,7 @@ async function syncBolt(silent=false){
     if(!silent) showToast('❌ Помилка синхронізації');
   }
   finally{
+    window._syncBusy=false;
     btn?.classList.remove('syncing');
     if(dot) dot.classList.remove('spin');
     updateHeaderBtn();
@@ -5428,8 +5437,6 @@ if(state.user){
     startOnboarding();
   } else {
     showApp();
-    // Auto-sync every 30 seconds
-    setInterval(()=>{ if(state.user) syncBolt(true); }, 30000);
   }
 }
 if(state.settings?.notifEnabled) scheduleNotif();
