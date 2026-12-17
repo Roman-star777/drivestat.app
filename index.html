@@ -894,6 +894,9 @@ input[type=range].ds-rng::-moz-range-thumb{width:30px;height:30px;border-radius:
 .pm-b svg{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .pm-tot{display:flex;justify-content:space-between;padding:13px 0 12px;border-top:1px solid #2f353e;font-size:13.5px;font-weight:700;color:#a3abb6}.pm-tot b{color:#e9ebee}
 .pm-empty{padding:18px 2px;font-size:13.5px;color:#8d96a3;font-weight:600;line-height:1.45}
+.pt-tabs{display:flex;gap:4px;background:#13161b;border-radius:14px;padding:4px;margin:0 0 14px}
+.pt-tabs button{flex:1;border:0;background:transparent;color:#8d96a3;font:800 14px Manrope,system-ui,sans-serif;padding:10px 0;border-radius:11px;cursor:pointer}
+.pt-tabs button.on{background:#2b313a;color:#e9ebee}.pt-tabs i{font-style:normal;font-size:11px;background:#3a414c;border-radius:8px;padding:1px 6px;margin-left:4px;vertical-align:1px}
 .lo-hero{border-radius:24px;padding:18px;background:linear-gradient(160deg,#272c34,#1c2026);box-shadow:inset 0 1px 0 rgba(255,255,255,.06);margin-bottom:10px}
 .lo-hero .l,.lo-box .l{font-size:14px;color:#a3abb6;font-weight:700}
 .lo-hero .n{font-size:38px;font-weight:800;letter-spacing:-.035em;margin-top:2px;color:#e9ebee}.lo-hero .n small{font-size:18px;color:#8d96a3}
@@ -4686,6 +4689,8 @@ function payManageHTML(){
 }
 // ═══════════ КРЕДИТИ ═══════════
 // Окремий блок: не впливає на чергу платежів. Платіж кредиту вже є у «Платежах»; кредит лише показує борг, дату кінця й переплату.
+let _payTab=(()=>{try{return localStorage.getItem('ds_paytab')||'pay'}catch(e){return 'pay'}})();
+function setPayTab(t){ _payTab=t; try{localStorage.setItem('ds_paytab',t)}catch(e){} renderPlan(); window.scrollTo(0,0); const e=document.getElementById('tab-plan'); if(e&&typeof dsAnim==='function') dsAnim(e); }
 let _loanV=null, _lpExtra=2000, _lpOnce=0, _lpMode='m', _lfMode='rate';
 const LMON=['січ','лют','бер','квіт','трав','черв','лип','серп','вер','жовт','лист','груд'];
 const LMONF=['січень','лютий','березень','квітень','травень','червень','липень','серпень','вересень','жовтень','листопад','грудень'];
@@ -4727,7 +4732,7 @@ function lSpark(ser,ser2,h){ const W=318,H=h||96; const mx=Math.max(...ser,1), n
 
 function loansHTML(){
   const ls=state.loans||[];
-  const head=`<div class="pm-h"><span>Кредити</span><button onclick="_loanV='add';renderPlan()">+ Кредит</button></div>`;
+  const head=`<div class="pm-h" style="margin-top:4px"><span>Мої кредити</span><button onclick="_loanV='add';renderPlan()">+ Кредит</button></div>`;
   if(!ls.length) return head+`<div class="pm-card"><div class="pm-empty">Додайте кредит, щоб бачити, скільки ще винні, коли виплатите і скільки переплатите банку. На чергу платежів це не впливає.</div></div>`;
   const S=loanSim(0,0,false), tot=S.ser[0], orig=ls.reduce((a,l)=>a+(+l.orig||0),0);
   const paid=orig>tot?Math.round((1-tot/orig)*100):null;
@@ -4741,13 +4746,13 @@ function loansHTML(){
   return head+`<div class="lo-hero"><div class="l">Ще винен</div><div class="n">${fmt(tot)} <small>Kč</small></div>
     ${paid!==null?`<div class="lo-bar big"><i style="width:${paid}%"></i></div><div class="lo-lg"><span class="green">Виплачено ${paid} %</span><span>з ${fmt(orig)}</span></div>`:''}
     <div class="lo-facts"><div><span>Без боргів</span><b>${S.end?lMonY(S.end,true):'—'}</b></div><div><span>Ще відсотків банку</span><b class="red">≈ ${fmt(Math.round(S.I/100)*100)}</b></div></div></div>
+    <div class="lo-card lo-plan" onclick="_loanV='plan';renderPlan()"><div class="h"><b>Що якщо платити більше?</b><em>›</em></div><div class="m"><span>Порахувати, на скільки раніше закінчите</span></div></div>
     ${diffs.map(x=>`<div class="lo-diff">У платежах «${x.c.name}» ${fmt(x.c.amount)} Kč, а за кредитами ${fmt(x.sum)} Kč.<button onclick="loanFixPay('${x.c.id}',${x.sum})">Поставити ${fmt(x.sum)}</button></div>`).join('')}
-    ${cards}
-    <div class="lo-card lo-plan" onclick="_loanV='plan';renderPlan()"><div class="h"><b>Що якщо платити більше?</b><em>›</em></div><div class="m"><span>Порахувати, на скільки раніше закінчите</span></div></div>`;
+    ${cards}`;
 }
 function loanFixPay(id,sum){ const c=(state.monthlyFixedCosts||[]).find(c=>String(c.id)===String(id)); if(!c) return; c.amount=Math.round(sum*100)/100; save(); renderPlan(); renderDash(); showToast('✅ Платіж оновлено'); }
 
-function loanBack(t){ return `<div class="lo-top"><button class="lo-back" onclick="_loanV=null;renderPlan()" aria-label="Назад">‹</button>Платежі</div><div class="pg-title" style="margin-top:8px">${t}</div>`; }
+function loanBack(t){ return `<div class="lo-top"><button class="lo-back" onclick="_loanV=null;renderPlan()" aria-label="Назад">‹</button>Кредити</div><div class="pg-title" style="margin-top:8px">${t}</div>`; }
 function loanDetailHTML(l){
   const b=loanBal(l), o=loanSim0(l), r=(+l.rate||0)/100/12, nd=lNext(l,today()), it=b*r, pr=Math.max(0,Math.min(+l.pay,b+it)-it);
   const pc=l.orig>0?Math.max(0,Math.min(100,Math.round((1-b/l.orig)*100))):null; const c=lLink(l);
@@ -4865,7 +4870,7 @@ function loanImportFromHash(){ const m=location.hash.match(/#loans=([A-Za-z0-9+/
     arr.forEach(x=>{ const ex=state.loans.find(l=>l.name===x.name); const link=x.linkName?pays.find(c=>new RegExp(x.linkName,'i').test(c.name)):null;
       const o={id:ex?ex.id:'ln'+Date.now()+Math.random().toString(36).slice(2,6),name:x.name,bal:+x.bal,balDate:x.balDate,rate:+x.rate,pay:+x.pay,day:+x.day,orig:+x.orig||null,note:x.note||'',link:link?link.id:(ex&&ex.link)||null};
       if(ex) Object.assign(ex,o); else state.loans.push(o); });
-    save(); showTab('plan'); renderPlan(); showToast('✅ Кредити додано');
+    save(); _payTab='loans'; try{localStorage.setItem('ds_paytab','loans')}catch(e){} showTab('plan'); renderPlan(); showToast('✅ Кредити додано');
   }catch(e){ console.error(e); } }
 
 function renderPlan(){
@@ -4884,10 +4889,9 @@ function renderPlan(){
     const PT=_planTab;
     document.getElementById('tab-plan').innerHTML=`
       <div class="pg-title">Платежі</div>
-      <div id="setaside">${setAsideHTML()}</div>
-      ${payManageHTML()}
-      ${loansHTML()}`;
-    wnScroll();
+      <div class="pt-tabs">${[['pay','Платежі'],['loans','Кредити'+((state.loans||[]).length?` <i>${(state.loans||[]).length}</i>`:'')]].map(x=>`<button class="${_payTab===x[0]?'on':''}" onclick="setPayTab('${x[0]}')">${x[1]}</button>`).join('')}</div>
+      ${_payTab==='loans'?loansHTML():`<div id="setaside">${setAsideHTML()}</div>${payManageHTML()}`}`;
+    if(_payTab!=='loans') wnScroll();
   }catch(err){
     document.getElementById('tab-plan').innerHTML=`<div style="padding:20px;color:#FF453A;font-size:12px;">Помилка плану: ${err.message}</div>`;
     console.error('renderPlan error:',err);
