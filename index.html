@@ -2538,10 +2538,11 @@ function calcRingData(){
   // diff in saveManualBalance is computed against this, so repeated edits never stack.
   const moneyOnHandRaw=moneyOnHand-corrIncome+corrExpense;
 
+  let CC=null; try{ CC=cashCalc(); }catch(e){ console.error(e); }
   return {pctActual, pctProjected, grossActual, grossProjected, totalFixed,
     totalCostsForPct, paidThisMonth, pctCoverage, nettoMonth,
-    netActual:moneyOnHand,
-    netActualRaw:moneyOnHandRaw,
+    netActual:CC?CC.val:moneyOnHand,
+    netActualRaw:CC?CC.raw:moneyOnHandRaw, cash:CC,
     nettoActual:Math.max(0,grossActual-vc.total)};
 }
 function renderDash(){
@@ -4543,6 +4544,28 @@ function flowModel(from,to){
   out+=(state.oneTimeExpenses||[]).filter(e=>e.date>=from&&e.date<=to&&e.name!=='Корекція балансу').reduce((a,e)=>a+e.amount,0);
   return {inflow,out};
 }
+// ── НА РУКАХ: реальні гроші на рахунку й у гаманці ──
+// готівка Bolt — одразу, картка Bolt і Uber — у дні виплат; мінус пальне, разові витрати й платежі, дата яких настала.
+// ПДВ і знос не віднімаються (гроші ще у вас) — показуються окремо як «відкласти».
+function cashCalc(){
+  const st=saCfg(), td=today(), from=st.saStart, isCorr=e=>e.name==='Корекція балансу';
+  let got=0, pendBolt=0, pendUber=0, fuel=0, nextBolt=null, nextUber=null;
+  for(let d=dateAddDays(from,-10); d<=td; d=dateAddDays(d,1)){
+    const b=boltForDay(d), u=uberForDay(d), c=boltCashDay(d), P=payoutDates(d);
+    if(d>=from){ got+=c; const L=shiftDay(d); if(b>0||u>0||(L&&L.km>0)) fuel+=calcVarCosts(L&&L.km>0?L.km:srcKmDay(d)).fuel; }
+    const card=Math.max(0,b-c);
+    if(P.bolt>=from&&card>0){ if(P.bolt<=td) got+=card; else { pendBolt+=card; nextBolt=nextBolt&&nextBolt<P.bolt?nextBolt:P.bolt; } }
+    if(P.uber>=from&&u>0){ if(P.uber<=td) got+=u; else { pendUber+=u; nextUber=nextUber&&nextUber<P.uber?nextUber:P.uber; } }
+  }
+  const other=(state.oneTimeIncome||[]).filter(e=>e.date>=from&&e.date<=td&&!isCorr(e)&&!/uber|убер/i.test(e.name||'')).reduce((a,e)=>a+e.amount,0);
+  const exp=(state.oneTimeExpenses||[]).filter(e=>e.date>=from&&e.date<=td&&!isCorr(e)).reduce((a,e)=>a+e.amount,0);
+  let paid=0; const costs=(state.monthlyFixedCosts||[]).filter(c=>c.amount>0&&c.dueDay);
+  for(let d=st.saPaidFrom; d<=td; d=dateAddDays(d,1)){ const y=+d.slice(0,4), m=+d.slice(5,7); costs.forEach(c=>{ if(dueDate(y,m,c.dueDay)===d) paid+=c.amount; }); }
+  const corr=(state.oneTimeIncome||[]).filter(e=>isCorr(e)&&e.date>=from&&e.date<=td).reduce((a,e)=>a+e.amount,0)
+            -(state.oneTimeExpenses||[]).filter(e=>isCorr(e)&&e.date>=from&&e.date<=td).reduce((a,e)=>a+e.amount,0);
+  const raw=got+other-fuel-exp-paid, A=setAsideCalc(from,td);
+  return {raw, val:raw+corr, got, other, fuel, exp, paid, corr, reserve:A.dph+A.amort, dph:A.dph, amort:A.amort, pendBolt, pendUber, nextBolt, nextUber, from};
+}
 function flowShares(){
   const td=today(); let cash=0,uber=0,bolt=0;
   for(let i=1;i<=30;i++){ const d=dateAddDays(td,-i), b=boltForDay(d), c=boltCashDay(d); cash+=c; bolt+=b-c; uber+=uberForDay(d); }
@@ -5340,7 +5363,13 @@ function hTileInner(id,sz,D){
   const {td,w,pay,wk,goal}=D, bal=D.rd.netActual;
   const S=sz==='S', W=sz==='W', T=sz==='T', L=sz==='L';
   if(id==='cash'){
-    return `<div class="hcol"><div><small>НА РУКАХ</small><b class="n">${bal<0?'−':''}${fmt(bal)}</b><em>Kč зараз</em></div>${(T||L)?'<em style="color:var(--ds-t3)">Тапни, щоб виправити суму</em>':''}</div>`;
+    const C=D.rd.cash, pend=C?C.pendBolt+C.pendUber:0, r10=v=>fmt(Math.round(v/10)*10);
+    const dd=d=>{const t=new Date(d+'T12:00:00'); return t.getDate()+'.'+String(t.getMonth()+1).padStart(2,'0');};
+    const resL=C&&C.reserve>5?`<em>з них відкласти ≈ ${r10(C.reserve)}</em>`:'';
+    const pendL=pend>5?`<em>ще прийде ≈ ${r10(pend)}</em>`:'';
+    const pendFull=pend>5?`<em>ще прийде ${[C.pendBolt>5?`Bolt ${r10(C.pendBolt)} (${dd(C.nextBolt)})`:'',C.pendUber>5?`Uber ${r10(C.pendUber)} (${dd(C.nextUber)})`:''].filter(Boolean).join(' · ')}</em>`:'';
+    if(S) return `<div class="hcol"><div><small>НА РУКАХ</small><b class="n">${bal<0?'−':''}${fmt(bal)}</b><em>Kč зараз</em></div><div>${resL}${pendL}</div></div>`;
+    return `<div class="hcol"><div><small>НА РУКАХ</small><b class="n">${bal<0?'−':''}${fmt(bal)}</b><em>Kč на рахунку й у гаманці</em></div><div>${C&&C.reserve>5?`<em>з них відкласти на ПДВ і знос ≈ ${r10(C.reserve)}</em>`:''}${pendFull}${(T||L)?'<em style="color:var(--ds-t3)">Тапни, щоб виправити суму</em>':''}</div></div>`;
   }
   if(id==='today'){
     const pct=Math.round(td.pct||0), left=Math.max(0,goal-td.net), gross=td.boltGross+td.oneTimeInc;
