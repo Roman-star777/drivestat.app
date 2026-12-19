@@ -883,6 +883,12 @@ input[type=range].ds-rng::-moz-range-thumb{width:30px;height:30px;border-radius:
 .as-ic svg{width:21px;height:21px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .as-opt .t b{display:block;font-size:16px;font-weight:800}.as-opt .t small{font-size:12.5px;color:#8d96a3;font-weight:600}
 .pg-title{font-size:28px;font-weight:800;letter-spacing:-.03em;margin:4px 2px 14px;color:#e9ebee}
+.pg-title .hq{float:right;margin-top:6px;width:30px;height:30px;border-radius:50%;border:1px solid #2b313a;background:#1d2128;color:#a3abb6;font:800 15px Manrope,system-ui,sans-serif;cursor:pointer}
+.hq-bg{position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:9998;display:flex;align-items:flex-end;justify-content:center;animation:hqf .18s ease}
+.hq-sh{width:100%;max-width:520px;max-height:78vh;overflow:auto;background:#1c2026;border-radius:24px 24px 0 0;padding:20px 22px calc(26px + env(safe-area-inset-bottom));animation:hqu .22s ease}
+.hq-sh h3{font-size:19px;font-weight:800;margin:0 0 10px;color:#e9ebee}.hq-sh p{font-size:14px;line-height:1.5;color:#a3abb6;margin:0 0 10px;font-weight:600}.hq-sh p b{color:#e9ebee}
+.hq-sh button{width:100%;margin-top:8px;padding:13px;border-radius:14px;border:0;background:#2b313a;color:#e9ebee;font:800 15px Manrope,system-ui,sans-serif}
+@keyframes hqf{from{opacity:0}}@keyframes hqu{from{transform:translateY(30px);opacity:.4}}
 .pm-h{display:flex;justify-content:space-between;align-items:center;margin:18px 4px 8px}
 .pm-h span{font-size:15px;font-weight:800;color:#e9ebee}
 .pm-h button{border:0;background:none;color:#f3b34a;font:800 14px Manrope,system-ui,sans-serif;cursor:pointer;padding:4px}
@@ -909,7 +915,7 @@ input[type=range].ds-rng::-moz-range-thumb{width:30px;height:30px;border-radius:
 .lo-card .m{display:flex;justify-content:space-between;gap:8px;font-size:12px;color:#8d96a3;font-weight:700;margin-top:8px}
 .lo-plan{background:#2a2316;border:1px solid #5a4520;margin-bottom:14px}.lo-plan .h b,.lo-plan .h em{color:#f3b34a}.lo-plan .m{color:#c9b48a}
 .lo-diff{padding:12px 14px;border-radius:16px;background:rgba(243,179,74,.08);border:1px solid rgba(243,179,74,.25);font-size:13px;font-weight:700;color:#d9c79f;line-height:1.45;margin-bottom:8px}
-.lo-diff button{display:block;margin-top:8px;border:0;border-radius:10px;padding:8px 12px;background:#f3b34a;color:#2b1c03;font:800 13px Manrope,system-ui,sans-serif;cursor:pointer}
+.lo-diff{display:flex;align-items:center;justify-content:space-between;gap:10px}.lo-diff button{flex:none;border:0;border-radius:10px;padding:8px 12px;background:#f3b34a;color:#2b1c03;font:800 13px Manrope,system-ui,sans-serif;cursor:pointer}
 .lo-top{display:flex;align-items:center;gap:10px;font-size:15px;color:#a3abb6;font-weight:700}
 .lo-back{width:36px;height:36px;border-radius:12px;background:#1d2128;border:1px solid #2b313a;color:#e9ebee;font-size:22px;line-height:1;cursor:pointer}
 .lo-box{border-radius:22px;background:#1c2026;padding:16px 18px;margin-bottom:10px}
@@ -2004,9 +2010,9 @@ function repPeriodCardsHTML(){
   const lbl=per==='week'?(_repWeekOff===0?'цей тиждень':from.slice(8)+'.'+from.slice(5,7)+' – '+to.slice(8)+'.'+to.slice(5,7)):'за місяць';
   return `${per==='week'?`<div class="rep-h" style="margin:2px 2px 10px"><b style="font-size:16px">${_repWeekOff===0?'Цей тиждень':from.slice(8)+'.'+from.slice(5,7)+' – '+to.slice(8)+'.'+to.slice(5,7)}</b><div class="chips"><div class="chip" onclick="shiftRepWeek(-1)">‹ Раніше</div>${_repWeekOff<0?`<div class="chip" onclick="shiftRepWeek(1)">Далі ›</div>`:''}</div></div>`:''}
   ${statHeroHTML(per,R,from)}
-  <div class="ds-card ds-pad" style="margin-bottom:10px"><div class="rep-h"><b>Платформи</b><small>${lbl}</small></div>
-    <div style="display:flex;gap:16px;align-items:center">${platDonut(R.bolt,R.uber,92,14)}<div style="flex:1">${platLegend(R.bolt,R.uber)}<div class="rep-note">Uber вводиться вручну, Bolt автоматично</div></div></div></div>
-  <div class="ds-card ds-pad" style="margin-bottom:10px"><div class="rep-h"><b>Дохід і витрати</b><small>по днях</small></div>
+  <div class="ds-card ds-pad" style="margin-bottom:10px"><div class="rep-h"><b>Платформи</b></div>
+    <div style="display:flex;gap:16px;align-items:center">${platDonut(R.bolt,R.uber,92,14)}<div style="flex:1">${platLegend(R.bolt,R.uber)}</div></div></div>
+  <div class="ds-card ds-pad" style="margin-bottom:10px"><div class="rep-h"><b>Дохід і витрати</b></div>
     ${incExpBars(R.days,96,true)}<div class="iekey"><span><i style="background:#f3b34a"></i>Дохід ${fmt(R.inc)}</span><span><i style="background:#d9606c"></i>Витрати ${fmt(R.exp)}</span>${R.days.some(x=>!x.fut&&x.d<today()&&!(x.inc>0))?`<span><i style="background:#5a6b85"></i>Вихідний</span>`:''}</div></div>
 `;
 }
@@ -2774,7 +2780,7 @@ function renderReports(){
   `;
 
   document.getElementById('tab-reports').innerHTML = `
-    <div class="pg-title">Статистика</div>
+    <div class="pg-title">Статистика${helpBtn('stats')}</div>
     <div class="rep-tabs">
       <button class="rep-tab ${_repTab==='week'?'on':''}" onclick="_repTab='week';renderReports();dsAnim(document.getElementById('tab-reports'))">Тиждень</button>
       <button class="rep-tab ${_repTab==='month'?'on':''}" onclick="_repTab='month';renderReports();dsAnim(document.getElementById('tab-reports'))">Місяць</button>
@@ -2803,7 +2809,7 @@ function repTabHTML(m,w,byDay,pct,progColor,histHTML,years,byYear,monthNames){
 let _repTab='week', _repWeekOff=0;
 // ── Денна ціль (повзунок) — в Історії під «Баланс по днях» ──
 function goalSliderHTML(){
-  const M=planModel(), minR=planMinRate(M), g=state.settings.dailyGoal||0;
+  const M=planModel(), minR=Math.round(Math.max(0,payQueue().need)/10)*10, g=state.settings.dailyGoal||0;
   const maxR=Math.max(3000,Math.ceil(g*1.5/100)*100,Math.ceil(M.avgNet*2/100)*100,Math.ceil(minR*1.3/100)*100);
   const E=calcEfficiency(30), avgW=E.days>0?Math.round(E.net/E.days):0;
   const presets=[['Мінімум',minR],['Середній за зміну',avgW]].filter(p=>p[1]>0&&p[1]<=maxR);
@@ -2830,11 +2836,6 @@ function renderRepDays(m,w,days,byDay,maxTotal,wFrom,wTo,pct,progColor){
     <!-- DAYS with dual bars + expand -->
     <div style="display:flex;justify-content:space-between;align-items:center;padding:4px 0 8px;">
       <span style="font-size:9px;font-weight:700;color:rgba(255,255,255,.22);letter-spacing:.12em;">${t('daysHist')}</span>
-      <div style="display:flex;gap:10px;">
-        <div style="display:flex;align-items:center;gap:4px;font-size:9px;color:rgba(255,255,255,.3);"><div style="width:8px;height:8px;border-radius:50%;background:#4fc58c;"></div>Bolt</div>
-        <div style="display:flex;align-items:center;gap:4px;font-size:9px;color:rgba(255,255,255,.3);"><div style="width:8px;height:8px;border-radius:50%;background:#4fc58c;"></div>Інші</div>
-        <div style="display:flex;align-items:center;gap:4px;font-size:9px;color:rgba(255,255,255,.3);"><div style="width:8px;height:8px;border-radius:50%;background:#FB923C;"></div>✏️</div>
-      </div>
     </div>
     ${days.length===0?`<div style="padding:20px;font-size:13px;color:rgba(255,255,255,.2);text-align:center;">${t('noData')}</div>`:
       days.map(d=>{
@@ -2874,7 +2875,6 @@ function renderRepDays(m,w,days,byDay,maxTotal,wFrom,wTo,pct,progColor){
             <div style="width:46px;flex-shrink:0;text-align:center;">
               <div style="font-size:26px;font-weight:800;line-height:1;color:${col};letter-spacing:-.02em;">${dayNum(d)}</div>
               <div style="font-size:9px;font-weight:700;color:${col};opacity:.85;letter-spacing:.04em;margin-top:2px;">${dayWD(d)}</div>
-              <div style="font-size:8px;font-weight:600;color:rgba(255,255,255,.3);margin-top:1px;">${dayMO(d)}</div>
             </div>
             <div style="flex:1;display:flex;flex-direction:column;gap:3px;">
               <div style="height:5px;background:rgba(255,255,255,.05);border-radius:3px;overflow:hidden;display:flex;gap:1px;">
@@ -2940,14 +2940,7 @@ function renderRepDays(m,w,days,byDay,maxTotal,wFrom,wTo,pct,progColor){
             </div>
           </div>`:''}
 
-          ${!isExpanded?`
-          <!-- Collapsed hint -->
-          <div style="padding:0 13px 7px;display:flex;align-items:center;gap:5px;">
-
-            ${_dphDay>0?`<span style="font-size:8px;font-weight:700;padding:2px 6px;border-radius:5px;background:rgba(167,139,250,.1);color:#A78BFA;border:1px solid rgba(167,139,250,.2);margin-left:4px;">🧾 ПДВ −${fmt(_dphDay)} Kč</span>`:''}
-            ${day.correction?`<span style="font-size:8px;color:#FB923C;font-weight:600;margin-left:4px;">✏️ корекція балансу</span>`:''}
-            <span style="margin-left:auto;font-size:8px;color:rgba(79,197,140,.35);font-weight:600;">+ додати дохід</span>
-          </div>`:''}
+          ${!isExpanded&&day.correction?`<div style="padding:0 13px 7px"><span style="font-size:8px;color:#FB923C;font-weight:600;margin-left:4px;">✏️ корекція</span></div>`:''}
         </div>`;
       }).join('')}`;
 }
@@ -3290,7 +3283,6 @@ function renderRepMonths(m,pct,progColor,histHTML,years,byYear,monthNames){
           </svg>
         </div>
       </div>
-      <div style="text-align:center;font-size:10px;color:var(--ds-t3);padding:4px 0 6px;">← свайп щоб гортати →</div>
     </div></div>
 
     <!-- STATUS BAR -->
@@ -4660,9 +4652,9 @@ function setAsideHTML(){
   const rest=Q.q.slice(1).map(x=>{const dt=new Date(x.date+'T12:00:00');
     const pc=x.left>0.5?Math.min(99,Math.floor(x.cov/x.amount*100)):100;
     const sub=(x.left<=0.5?`<span style="color:${stc.ok}">покрито</span>`
-      :x.st==='bad'?`<span style="color:${stc.bad}">не встигаєте заробити · ще ${fmt(Math.round(x.left))}</span>`
-      :`<span class="mut">через ${x.days} ${dword(x.days)}${x.cov>0?' · є '+fmt(Math.round(x.cov)):''}</span>`)
-      +(x.short>50?`<span style="display:block;color:#f3b34a">у день платежу може бракувати ≈ ${r10(x.short)}</span>`:'');
+      :x.st==='bad'?`<span style="color:${stc.bad}">не встигаєте</span>`
+      :`<span class="mut">через ${x.days} ${dword(x.days)}</span>`)
+;
     return `<div class="wn-it"><div class="wn-dd"><b>${dt.getDate()}</b><span>${MON[dt.getMonth()]}</span></div><div class="t"><b>${x.name}</b>${sub}<div class="wn-pb"><i style="width:${pc}%;background:${stc[x.st]}"></i></div></div><div class="a">${fmt(x.amount)}<span>${pc}%</span></div></div>`;}).join('');
   // попередження про затримку виплат
   const L=Q.lateItem; let warn='';
@@ -4676,7 +4668,7 @@ function setAsideHTML(){
       <div>Тримати подушку ≈ ${r10(Math.max(1000,Q.avgDay*6*Q.SH.bolt))} Kč<span>Приблизно одна тижнева виплата Bolt, і затримки не страшні.</span></div></div></div>`; }
   // очікувані надходження
   const pend=Object.keys(Q.pending).sort().map(k=>{const [d,kind]=k.split('|'); const v=Q.pending[k];
-    return `<div class="wn-it"><div class="wn-ic ${kind}">${kind==='uber'?'U':'B'}</div><div class="t"><b>${kind==='uber'?'Uber':'Bolt'} · ${d===dateAddDays(td,1)?'завтра':wday(d)+' '+dd(d)}</b><span class="mut">${kind==='bolt'?'за картку, мінус комісія за готівку':'за минулий тиждень'}</span></div><div class="a" style="color:${v>=0?stc.ok:stc.bad}">${v>=0?'+':'−'}${fmt(Math.abs(Math.round(v)))}</div></div>`;}).join('');
+    return `<div class="wn-it"><div class="wn-ic ${kind}">${kind==='uber'?'U':'B'}</div><div class="t"><b>${kind==='uber'?'Uber':'Bolt'} · ${d===dateAddDays(td,1)?'завтра':wday(d)+' '+dd(d)}</b></div><div class="a" style="color:${v>=0?stc.ok:stc.bad}">${v>=0?'+':'−'}${fmt(Math.abs(Math.round(v)))}</div></div>`;}).join('');
   return `<div class="wn-next">
       <div class="wn-k">Найближчий платіж</div>
       <div class="wn-h"><div><div class="wn-nm">${N.name}</div><div class="wn-when">${fmt(N.amount)} Kč · ${new Date(N.date+'T12:00:00').getDate()} ${MONG[+N.date.slice(5,7)-1]}</div></div>
@@ -4685,17 +4677,16 @@ function setAsideHTML(){
         <div class="b2"><div class="r"><span>Зароблено</span><b>${fmt(Math.round(Math.min(N.cov,N.amount)))} · ${pE}%</b></div><div class="tr"><i style="width:${pE}%;background:#f3b34a"></i></div></div>
         <div class="b2"><div class="r"><span>Буде на рахунку до ${dd(N.date)}</span><b>${fmt(Math.round(N.cashCov))} · ${pC}%</b></div><div class="tr"><i style="width:${pC}%;background:${nCol}"></i></div></div>
       </div>
-      <div class="wn-ok" style="color:${nCol}"><b>${nTitle}.</b> ${okLine}</div>
+      <div class="wn-ok" style="color:${nCol}"><b>${nTitle}</b>${N.left>0.5?` · ще ${r10(N.left)} Kč`:''}</div>
     </div>
     <div class="wn-strip" id="wn-strip">${strip}</div>
-    <div class="wn-lg"><span style="--c:#c7b6ff">U — виплата Uber</span><span style="--c:#5fcf98">B — виплата Bolt</span></div>
-    ${need>0?`<div class="wn-big"><div><div class="l">Треба на день</div><b class="amber">${r10(need)}</b><span class="mut">чистими, щоб покрити всі платежі</span></div>
-      <div><div class="l">Ви заробляєте</div><b>${Q.avgDay>0?fmt(Math.round(Q.avgDay)):'—'}</b>${Q.avgDay>0?`<span style="color:${gap>=0?stc.ok:stc.bad}">${gap>=0?'+':'−'}${fmt(Math.abs(Math.round(gap/10)*10))} на день</span>`:'<span class="mut">ще немає даних</span>'}</div></div>`
+    ${need>0?`<div class="wn-big"><div><div class="l">Треба на день</div><b class="amber">${r10(need)}</b></div>
+      <div><div class="l">Ви заробляєте</div><b>${Q.avgDay>0?fmt(Math.round(Q.avgDay)):'—'}</b></div></div>`
       :`<div class="wn-big one"><div><div class="l">Усі найближчі платежі покриті</div><b class="green">✓</b></div></div>`}
     ${rest?`<div class="wn-list">${rest}</div>`:''}
     ${pend?`<div class="wn-list"><div class="wn-lh">Очікувані надходження</div>${pend}</div>`:''}
-    ${Q.free>0?`<div class="wn-free"><div class="l">Вільні гроші<span>усі платежі в черзі покриті</span></div><b>${r10(Q.free)}</b></div>`:''}
-    <div class="wn-aside"><div class="l">ПДВ і знос<span>${fmt(Math.round(A.dph))} ПДВ + ${fmt(Math.round(A.amort))} знос · відкладіть окремо</span>
+    ${Q.free>0?`<div class="wn-free"><div class="l">Вільні гроші</div><b>${r10(Q.free)}</b></div>`:''}
+    <div class="wn-aside"><div class="l">ПДВ і знос<span>${fmt(Math.round(A.dph))} ПДВ + ${fmt(Math.round(A.amort))} знос</span>
       <div class="wn-seg">${[['week','Тиждень'],['month','Місяць']].map(x=>`<button class="${per===x[0]?'on':''}" onclick="setSaPer('${x[0]}')">${x[1]}</button>`).join('')}</div></div><b>${fmt(Math.round(A.dph+A.amort))}</b></div>`;
 }
 function wnScroll(){ const el=document.getElementById('wn-strip'); if(el){ const c=el.children[7]; if(c) el.scrollLeft=c.offsetLeft-el.offsetLeft-4; } }
@@ -4767,12 +4758,12 @@ function loansHTML(){
   const cards=ls.map(l=>{ const b=loanBal(l), o=loanSim0(l), pc=l.orig>0?Math.max(0,Math.min(100,Math.round((1-b/l.orig)*100))):null;
     return `<div class="lo-card" onclick="_loanV='${l.id}';renderPlan()"><div class="h"><b>${l.name}</b><em>${b>0.5?fmt(b):'✓ виплачено'}</em></div>
       ${pc!==null?`<div class="lo-bar"><i style="width:${pc}%"></i></div>`:''}
-      <div class="m"><span>${fmt(l.pay)}/міс · ${l.day}-го · ${String(l.rate).replace('.',',')} %</span><span>${o.end?`до ${lMonY(o.end)} · ${lPlural(o.n,'платіж','платежі','платежів')}`:'платіж не покриває відсотки'}</span></div></div>`; }).join('');
+      <div class="m"><span>${o.end?`до ${lMonY(o.end)}`:'—'}</span></div></div>`; }).join('');
   return head+`<div class="lo-hero"><div class="l">Ще винен</div><div class="n">${fmt(tot)} <small>Kč</small></div>
     ${paid!==null?`<div class="lo-bar big"><i style="width:${paid}%"></i></div><div class="lo-lg"><span class="green">Виплачено ${paid} %</span><span>з ${fmt(orig)}</span></div>`:''}
     <div class="lo-facts"><div><span>Без боргів</span><b>${S.end?lMonY(S.end,true):'—'}</b></div><div><span>Ще відсотків банку</span><b class="red">≈ ${fmt(Math.round(S.I/100)*100)}</b></div></div></div>
-    <div class="lo-card lo-plan" onclick="_loanV='plan';renderPlan()"><div class="h"><b>Що якщо платити більше?</b><em>›</em></div><div class="m"><span>Порахувати, на скільки раніше закінчите</span></div></div>
-    ${diffs.map(x=>`<div class="lo-diff">У платежах «${x.c.name}» ${fmt(x.c.amount)} Kč, а за кредитами ${fmt(x.sum)} Kč.<button onclick="loanFixPay('${x.c.id}',${x.sum})">Поставити ${fmt(x.sum)}</button></div>`).join('')}
+    <div class="lo-card lo-plan" onclick="_loanV='plan';renderPlan()"><div class="h"><b>Що якщо платити більше?</b><em>›</em></div></div>
+    ${diffs.map(x=>`<div class="lo-diff"><span>${x.c.name}: ${fmt(x.c.amount)} → ${fmt(x.sum)}</span><button onclick="loanFixPay('${x.c.id}',${x.sum})">Оновити</button></div>`).join('')}
     ${cards}`;
 }
 function loanFixPay(id,sum){ const c=(state.monthlyFixedCosts||[]).find(c=>String(c.id)===String(id)); if(!c) return; c.amount=Math.round(sum*100)/100; save(); renderPlan(); renderDash(); showToast('✅ Платіж оновлено'); }
@@ -4823,7 +4814,7 @@ function loanPlanHTML(){
     ${sl}
     <div class="l" style="margin-top:14px">Куди йдуть гроші</div>
     <div class="lo-ord">${ord.map((l,i)=>`<div class="${i===0?'on':''}"><b>${i+1}. ${l.name}</b>${String(l.rate).replace('.',',')} %</div>`).join('')}</div>
-    <div class="lo-hint">Спочатку в найдорожчий кредит. Коли він закриється, увесь його платіж іде в наступний.</div></div>
+</div>
     <div class="lo-box"><div class="lo-cmp"><span></span><span class="hd">ЗАРАЗ</span><span class="hd">З ПЛАНОМ</span>
       <span class="mut">Без боргів</span><b>${lMonY(B.end)}</b><b class="green">${lMonY(P.end)}</b>
       <span class="mut">Відсотки банку</span><b>${fmt(B.I)}</b><b class="green">${fmt(P.I)}</b>${rows}</div>
@@ -4831,10 +4822,10 @@ function loanPlanHTML(){
       <div class="lo-lg"><span class="mut">- - зараз</span><span class="green">— з планом</span></div>
       <div class="lo-save" id="lo-save">${mDiff>0||save_>50?`На ${lPlural(mDiff,'місяць','місяці','місяців')} раніше без боргів і <b class="green">${fmt(save_)} Kč</b> менше віддасте банку.`:'Посуньте повзунок, щоб побачити різницю.'}</div>
       ${(()=>{const Z=loanSim(0,0,true); const zm=Math.max(0,(new Date(B.end).getFullYear()-new Date(Z.end).getFullYear())*12+new Date(B.end).getMonth()-new Date(Z.end).getMonth());
-        return ls.length>1&&zm>0?`<div class="lo-hint">З них без жодної доплати: якщо після закриття кредиту не зменшувати суму платежів, а переводити її в наступний, без боргів на ${lPlural(zm,'місяць','місяці','місяців')} раніше (${lMonY(Z.end)}) і ${fmt(B.I-Z.I)} Kč менше відсотків.</div>`:'';})()}
-      ${_lpMode==='m'&&_lpExtra>0?`<div class="lo-hint">Треба на день: ${fmt(need)} → <b class="amber">${fmt(need+_lpExtra/26)} Kč</b> чистими (+${fmt(_lpExtra/26)})</div>
+        return ls.length>1&&zm>0?`<div class="lo-hint">Без доплати: −${lPlural(zm,'місяць','місяці','місяців')}, −${fmt(B.I-Z.I)} Kč</div>`:'';})()}
+      ${_lpMode==='m'&&_lpExtra>0?`<div class="lo-hint">Треба на день: ${fmt(need)} → <b class="amber">${fmt(need+_lpExtra/26)}</b></div>
       <button class="lo-btn" onclick="loanAddExtra()">Додати доплату в платежі</button>`:''}
-      ${_lpMode==='o'&&_lpOnce>0?`<div class="lo-hint">Перед достроковою сплатою спитайте банк про умови: у Чехії комісія за це обмежена законом, а часто її немає зовсім.</div>`:''}</div>`;
+      ${_lpMode==='o'&&_lpOnce>0?'':''}</div>`;
 }
 let _lpT=null;
 function loanPlanUpd(){ const v=document.querySelector('.lo-v'); if(v) v.innerHTML=_lpMode==='m'?`+${fmt(_lpExtra)} <small>Kč/міс</small>`:`${fmt(_lpOnce)} <small>Kč</small>`;
@@ -4862,7 +4853,6 @@ function loanFormHTML(id){
     <div id="lf-e" style="${_lfMode==='end'?'':'display:none'}"><label>Дата останнього платежу</label><input id="lf-end" type="month" oninput="loanFormCalc()"></div>
     <label>Брали спочатку (необов'язково)</label><div class="u"><input id="lf-orig" inputmode="decimal" value="${v('orig')}"><i>Kč</i></div>
     <label>Який це платіж у черзі</label><select id="lf-link"><option value="">— не прив'язувати —</option>${pays.map(c=>`<option value="${c.id}" ${l&&String(l.link)===String(c.id)?'selected':''}>${c.name} · ${fmt(c.amount)} Kč</option>`).join('')}</select>
-    <div class="lo-hint" style="margin-top:6px">Кілька кредитів можна прив'язати до одного платежу. Черга платежів від цього не зміниться.</div>
     <div class="lo-save" id="lf-res" style="background:#171a1f;border-color:#2b313a"></div>
     <button class="lo-btn" onclick="loanSave(${l?`'${l.id}'`:'null'})">Зберегти кредит</button></div>`;
 }
@@ -4913,7 +4903,7 @@ function renderPlan(){
     if(_planTab==='goals') _planTab='money';
     const PT=_planTab;
     document.getElementById('tab-plan').innerHTML=`
-      <div class="pg-title">Платежі</div>
+      <div class="pg-title">Платежі${helpBtn(_payTab==='loans'?'loans':'pay')}</div>
       <div class="pt-tabs">${[['pay','Платежі'],['loans','Кредити'+((state.loans||[]).length?` <i>${(state.loans||[]).length}</i>`:'')]].map(x=>`<button class="${_payTab===x[0]?'on':''}" onclick="setPayTab('${x[0]}')">${x[1]}</button>`).join('')}</div>
       ${_payTab==='loans'?loansHTML():`<div id="setaside">${setAsideHTML()}</div>${payManageHTML()}`}`;
     if(_payTab!=='loans') wnScroll();
@@ -4978,7 +4968,7 @@ function renderMoney(){
     const ico=e=>{ if(/uber|убер/i.test(e.name||'')) return '<span class="op-ic" style="background:#2a2540;color:#c7b6ff">U</span>';
       if(e.k==='inc') return '<span class="op-ic" style="background:#1d3a2e;color:#5fcf98"><svg viewBox="0 0 24 24"><path d="M12 19V5M5 12l7-7 7 7"/></svg></span>';
       const C=CATS[catOf(e)]; return `<span class="op-ic" style="background:${C.col}22;color:${C.col}"><svg viewBox="0 0 24 24"><path d="M12 5v14M19 12l-7 7-7-7"/></svg></span>`; };
-    const sub=e=>String(e.id).startsWith('uber-')?'із запису зміни':e.name==='Корекція балансу'?'корекція':e.k==='exp'?catName(catOf(e)):'дохід';
+    const sub=e=>String(e.id).startsWith('uber-')?'':e.name==='Корекція балансу'?'корекція':e.k==='exp'?catName(catOf(e)):'дохід';
     let html='', last='';
     items.forEach(e=>{ if(e.date!==last){ if(last) html+='</div>'; html+=`<div class="op-d">${dl(e.date)}</div><div class="pm-card">`; last=e.date; }
       const arr=e.k==='inc'?'oneTimeIncome':'oneTimeExpenses', del=e.k==='inc'?'deleteOneTimeIncome':'deleteOneTimeExpense';
@@ -4988,10 +4978,10 @@ function renderMoney(){
     if(last) html+='</div>';
     const rec=state.recurringIncome||[];
     document.getElementById('tab-money').innerHTML=`
-      <div class="pg-title">Операції</div>
+      <div class="pg-title">Операції${helpBtn('ops')}</div>
       ${_moneyAdd?`<div class="op-add"><div class="op-addh"><b>${isExp?'Нова витрата':'Новий дохід'}</b><button onclick="_moneyAdd=false;renderMoney()">Скасувати</button></div>${uniAddForm(isExp?'exp':'inc')}</div>`:''}
       <div class="wn-seg op-seg">${[['all','Усі'],['inc','Доходи'],['exp','Витрати']].map(x=>`<button class="${_opsF===x[0]?'on':''}" onclick="_opsF='${x[0]}';renderMoney()">${x[1]}</button>`).join('')}</div>
-      <div class="op-mini"><div><span>Доходи вручну, ${monthNameUk()}</span><b style="color:#5fcf98">+${fmt(Math.round(incM))}</b></div><div><span>Витрати, ${monthNameUk()}</span><b>−${fmt(Math.round(expM))}</b></div></div>
+      <div class="op-mini"><div><span>Доходи вручну, ${monthNameUk()}</span><b style="color:#5fcf98">+${fmt(Math.round(incM))}</b></div><div><span>Витрати, ${monthNameUk()}</span><b>${expM>0.5?'−':''}${fmt(Math.round(expM))}</b></div></div>
       ${html||`<div class="pm-card"><div class="pm-empty">${_opsF==='exp'?'Витрат за останні 2 місяці немає. Заправку, мийку чи ремонт додайте через «+».':'Записів поки немає. Додайте через «+» у меню.'}</div></div>`}
       <div class="pm-h"><span>Постійні доходи</span><button onclick="_moneyTab='inc';_incPeriod='month';_moneyAdd=true;renderMoney();document.getElementById('content').scrollTop=0">+ Додати</button></div>
       <div class="pm-card">${rec.length?rec.map(c=>`<div class="pm-it"><div class="t"><b>${c.name}</b><span>щомісяця, ${c.dueDay||1}-го</span></div><div class="a" style="color:#5fcf98">+${fmt(c.amount)}</div>
@@ -5264,6 +5254,35 @@ function kmPlanHTML(){
 }
 
 // ═══════════ ГОЛОВНА: верхня картка (чисті + брутто разом) ═══════════
+// ── «?» — короткі пояснення до вкладок ──
+const HELP={
+  pay:['Платежі',[
+    '<b>Найближчий платіж</b>: «Зароблено» — скільки чистих грошей уже заробили під нього. «Буде на рахунку» — скільки з цього фізично прийде до дня платежу.',
+    'Гроші розподіляються спершу на платіж з найближчою датою.',
+    '<b>Календар</b>: кольорова крапка — платіж, U — виплата Uber (понеділок), B — виплата Bolt (вівторок), за попередній тиждень.',
+    '<b>Треба на день</b> — скільки чистими заробляти щодня (6 днів на тиждень), щоб покрити всі платежі вчасно. <b>Ви заробляєте</b> — середнє за зміну за 30 днів.',
+    '<b>Очікувані надходження</b>: Uber — за минулий тиждень; Bolt — оплата карткою мінус комісія за готівкові поїздки.',
+    '<b>ПДВ і знос</b> — гроші, які варто відкласти окремо: ПДВ для податкової, знос на ремонт авто.']],
+  loans:['Кредити',[
+    'Кредити не змінюють чергу платежів — їхні платежі вже є у «Платежах». Тут видно, скільки ще винні, коли виплатите і скільки віддасте банку відсотками.',
+    'Залишок зменшується сам після кожної дати платежу. Якщо банк показує іншу суму — «Підправити залишок».',
+    '<b>Що якщо платити більше</b>: доплата йде спершу в кредит з найвищою ставкою; коли він закривається, його платіж переходить у наступний.',
+    'Дострокову сплату узгодьте з банком: у Чехії комісія за неї обмежена законом, часто її немає.']],
+  stats:['Статистика',[
+    '<b>Чистими</b> = дохід після комісії мінус ПДВ, пальне і знос.',
+    '<b>Kč на годину і на км</b> — чисті, поділені на години і кілометри змін.',
+    'Uber вводиться вручну в записі зміни, Bolt підтягується автоматично.',
+    '<b>Смугастий стовпчик</b> — вихідний. Натисніть на стовпчик, щоб побачити суму.',
+    '<b>Денна ціль</b>: «Мінімум» — стільки ж, скільки «Треба на день» у Платежах.']],
+  ops:['Операції',[
+    'Тут усі доходи й витрати, внесені вручну: Uber із запису зміни, разові доходи, витрати.',
+    'Bolt сюди не потрапляє — він рахується автоматично в Статистиці.',
+    'Натисніть ✎, щоб змінити запис, або кошик, щоб видалити.']],
+};
+function helpBtn(k){ return `<button class="hq" onclick="showHelp('${k}')" aria-label="Пояснення">?</button>`; }
+function showHelp(k){ const h=HELP[k]; if(!h) return; const el=document.createElement('div'); el.className='hq-bg';
+  el.innerHTML=`<div class="hq-sh" onclick="event.stopPropagation()"><h3>${h[0]}</h3>${h[1].map(x=>`<p>${x}</p>`).join('')}<button>Зрозуміло</button></div>`;
+  el.onclick=()=>el.remove(); el.querySelector('button').onclick=()=>el.remove(); document.body.appendChild(el); }
 function goalCardHTML(m){
   // «Треба» = лише постійні платежі місяця; «Заробив» = чисті (дохід − пальне/знос − ПДВ − разові витрати)
   const need=Math.max(0,m.totalCosts-m.vc.total-m.oneTimeExp-(m.dph||0));
@@ -5271,6 +5290,7 @@ function goalCardHTML(m){
   const remaining=Math.max(0,need-earned);
   const cov=need>0?Math.max(0,Math.min(100,earned/need*100)):100;
   const dLeft=daysLeftInMonth();
+  let perDay=remaining/Math.max(1,dLeft); try{ perDay=Math.round(Math.max(0,payQueue().need)/10)*10; }catch(e){}
   const done=remaining<=0, noCosts=need<=0;
   const grad=(done||cov>=60)?'linear-gradient(90deg,#d9962c,#ffd582)':'linear-gradient(90deg,#ffb93b,#ffd873)';
   if(noCosts||done){
@@ -5284,7 +5304,7 @@ function goalCardHTML(m){
     <div class="q"><span>Залишилось заробити за ${monthNameUk()}</span><span style="color:var(--ds-t3)">${dLeft} дн.</span></div>
     <div class="big" style="color:var(--gold)">${fmt(remaining)}<small>Kč чисті</small></div>
     <div class="ln" style="margin-bottom:12px"><b style="color:var(--mint);font-size:16px">≈ ${fmt(toGross(remaining))} Kč брутто</b></div>
-    <div class="ds-inset" style="padding:10px 14px;display:flex;justify-content:space-between;gap:10px;font-size:13px;font-weight:700;color:var(--ds-t2);margin-bottom:12px"><span>На день</span><span><b style="color:var(--gold)">${fmt(remaining/dLeft)}</b> чисті · <b style="color:var(--mint)">${fmt(toGross(remaining/dLeft))}</b> брутто</span></div>
+    <div class="ds-inset" style="padding:10px 14px;display:flex;justify-content:space-between;gap:10px;font-size:13px;font-weight:700;color:var(--ds-t2);margin-bottom:12px"><span>На день</span><span><b style="color:var(--gold)">${fmt(perDay)}</b> чисті · <b style="color:var(--mint)">${fmt(toGross(perDay))}</b> брутто</span></div>
     <div class="ds-bar"><i style="width:${cov.toFixed(0)}%;background:${grad}"></i></div>
     <div class="legend"><span>Заробив чистими <b>${fmt(earned)}</b></span><span>Платежі <b>${fmt(need)}</b> · покрито ${Math.round(cov)}%</span></div>
   </div>`;
@@ -5334,6 +5354,7 @@ function hTiles(){
   a.forEach(x=>{ if(!x.w){ const m=S2WH[x.size]||S2WH.S; x.w=m[0]; x.h=m[1]; } delete x.size; });
   a=state.settings.homeTiles=a.filter(x=>H_META[x.id]);
   if(a.some(x=>typeof x.x!=='number'||typeof x.y!=='number')){ const placed=[]; a.forEach(t=>{ const p=hSlot(placed,t.w,t.h); t.x=p.x; t.y=p.y; placed.push(t); }); }
+  if(!state.settings.homeNew2){ state.settings.homeNew2=1; state.settings.homeNew1=1; a=state.settings.homeTiles=a.filter(x=>!['week','plat','inex'].includes(x.id)).sort((p,q)=>p.y-q.y||p.x-q.x); const placed=[]; a.forEach(t=>{ const p=hSlot(placed,t.w,t.h); t.x=p.x; t.y=p.y; placed.push(t); }); hSave(); }
   if(!state.settings.homeNew1){ state.settings.homeNew1=1; ['plat','inex'].forEach(id=>{ if(!a.some(x=>x.id===id)){ const t=hMk(id,H_META[id].def), p=hSlot(a,t.w,t.h); t.x=p.x; t.y=p.y; a.push(t); } }); hSave(); }
   return a;
 }
@@ -5391,7 +5412,7 @@ function hTileInner(id,sz,D){
   }
   if(id==='shift'){
     const L0=shiftDay(today()), ub=uberForDay(today());
-    const line=L0?`${fmt(L0.km)} км${fmtDH(today())?` · ${fmtDH(today())}`:''}${ub?` · Uber ${fmt(ub)}`:''}`:'Запиши км, години й дохід Uber';
+    const line=L0?`${fmt(L0.km)} км${fmtDH(today())?` · ${fmtDH(today())}`:''}${ub?` · Uber ${fmt(ub)}`:''}`:'';
     if(S) return `<div class="hcol"><div><small>ЗМІНА</small><b class="n" style="font-size:20px;margin-top:8px">${L0?fmt(L0.km)+' км':'Записати'}</b></div><em>${L0?'запис є · ✎':'+ зміна'}</em></div>`;
     if(W) return `<div class="hrow"><div style="min-width:0"><small>ЗМІНА СЬОГОДНІ</small><em style="margin-top:6px;font-size:13px;color:#fff">${line}</em></div><span class="hpill">${L0?'Змінити':'Записати'}</span></div>`;
     return `<div class="hcol"><div><small>ЗМІНА СЬОГОДНІ</small><em style="margin-top:8px;font-size:13px;color:#fff">${line}</em></div><div><span class="hpill">${L0?'Змінити':'Записати'}</span></div></div>`;
