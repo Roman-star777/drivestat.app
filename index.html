@@ -5365,15 +5365,7 @@ function hTileInner(id,sz,D){
   const {td,w,pay,wk,goal}=D, bal=D.rd.netActual;
   const S=sz==='S', W=sz==='W', T=sz==='T', L=sz==='L';
   if(id==='cash'){
-    const C=D.rd.cash, pend=C?C.pendBolt+C.pendUber:0, r10=v=>fmt(Math.round(v/10)*10);
-    const dd=d=>{const t=new Date(d+'T12:00:00'); return t.getDate()+'.'+String(t.getMonth()+1).padStart(2,'0');};
-    const MG=['січень','лютий','березень','квітень','травень','червень','липень','серпень','вересень','жовтень','листопад','грудень'];
-    const perL=C?(C.from.slice(8)==='01'&&C.from.slice(0,7)===today().slice(0,7)?'за '+MG[+C.from.slice(5,7)-1]:'з '+dd(C.from)):'';
-    const resL=C&&C.reserve>5?`<em>ПДВ і знос ≈ ${r10(C.reserve)}</em>${C.reserve-C.resGot>5?`<em>з них уже є ≈ ${r10(C.resGot)}</em>`:''}`:'';
-    const pendL=pend>5?`<em>прийде ≈ ${r10(pend)}</em>`:'';
-    const pendFull=pend>5?`<em>ще прийде ${[C.pendBolt>5?`Bolt ${r10(C.pendBolt)} (${dd(C.nextBolt)})`:'',C.pendUber>5?`Uber ${r10(C.pendUber)} (${dd(C.nextUber)})`:''].filter(Boolean).join(' · ')}</em>`:'';
-    if(S) return `<div class="hcol"><div><small>НА РУКАХ, Kč</small><b class="n">${bal<0?'−':''}${fmt(bal)}</b></div><div style="white-space:nowrap">${resL}${pendL}</div></div>`;
-    return `<div class="hcol"><div><small>НА РУКАХ</small><b class="n">${bal<0?'−':''}${fmt(bal)}</b><em>Kč на рахунку й у гаманці</em></div><div>${C&&C.reserve>5?`<em>ПДВ і знос ${perL} ≈ ${r10(C.reserve)}${C.reserve-C.resGot>5?` · уже на руках ≈ ${r10(C.resGot)}, решта прийде з виплатами`:''}</em>`:''}${pendFull}${(T||L)?'<em style="color:var(--ds-t3)">Тапни, щоб виправити суму</em>':''}</div></div>`;
+    return `<div class="hcol"><div><small>НА РУКАХ</small><b class="n">${bal<0?'−':''}${fmt(bal)}</b><em>Kč</em></div></div>`;
   }
   if(id==='today'){
     const pct=Math.round(td.pct||0), left=Math.max(0,goal-td.net), gross=td.boltGross+td.oneTimeInc;

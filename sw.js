@@ -2,7 +2,7 @@
 // Стратегія: network-first для HTML (щоб бачити оновлення),
 // fallback на кеш якщо мережа недоступна.
 
-const CACHE = 'drivestat-v56';
+const CACHE = 'drivestat-v57';
 const OFFLINE_URLS = [
   './',
   './index.html'
