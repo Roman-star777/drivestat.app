@@ -4557,7 +4557,8 @@ function cashCalc(){
   for(let d=st.saPaidFrom; d<=td; d=dateAddDays(d,1)){ const y=+d.slice(0,4), m=+d.slice(5,7); costs.forEach(c=>{ if(dueDate(y,m,c.dueDay)===d) paid+=c.amount; }); }
   const corr=(state.oneTimeIncome||[]).filter(e=>isCorr(e)&&e.date>=from&&e.date<=td).reduce((a,e)=>a+e.amount,0)
             -(state.oneTimeExpenses||[]).filter(e=>isCorr(e)&&e.date>=from&&e.date<=td).reduce((a,e)=>a+e.amount,0);
-  const raw=got+other-fuel-exp-paid, A=setAsideCalc(from,td);
+  const rec=recIncomes(from,td).reduce((a,e)=>a+e.amount,0);
+  const raw=got+other+rec-fuel-exp-paid, A=setAsideCalc(from,td);
   return {raw, val:raw+corr, got, other, fuel, exp, paid, corr, reserve:A.dph+A.amort, resGot:Math.min(resGot,A.dph+A.amort), dph:A.dph, amort:A.amort, pendBolt, pendUber, nextBolt, nextUber, from};
 }
 function flowShares(){
@@ -4565,6 +4566,11 @@ function flowShares(){
   for(let i=1;i<=30;i++){ const d=dateAddDays(td,-i), b=boltForDay(d), c=boltCashDay(d); cash+=c; bolt+=b-c; uber+=uberForDay(d); }
   const t=cash+uber+bolt; return t>0?{cash:cash/t,uber:uber/t,bolt:bolt/t}:{cash:0,uber:0,bolt:1};
 }
+// щомісячні доходи (recurringIncome) як події з датами в проміжку [from,to]
+function recIncomes(from,to){ const out=[]; if(!from||!to||from>to) return out;
+  let y=+from.slice(0,4), m=+from.slice(5,7); const ey=+to.slice(0,4), em=+to.slice(5,7);
+  while(y<ey||(y===ey&&m<=em)){ (state.recurringIncome||[]).forEach(r=>{ if(!(r.amount>0)) return; const d=dueDate(y,m,r.dueDay||1); if(d>=from&&d<=to) out.push({date:d,amount:+r.amount,name:r.name,id:r.id}); }); m++; if(m>12){m=1;y++;} }
+  return out.sort((a,b)=>a.date.localeCompare(b.date)); }
 function payQueue(){
   const st=saCfg(), td=today();
   // 1) зароблене на платежі з saStart: дохід − пальне − ПДВ − знос − разові витрати
@@ -4577,13 +4583,17 @@ function payQueue(){
     costs.forEach(c=>{ if(dueDate(y,m,c.dueDay)===d) paid+=c.amount; });
   }
   pool-=paid;
+  // 2б) щомісячні доходи, що вже прийшли
+  pool+=recIncomes(st.saStart,td).reduce((a,e)=>a+e.amount,0);
   // 3) черга: найближчий строк кожного платежу
   const y=+td.slice(0,4), m=+td.slice(5,7);
   const q=costs.map(c=>{ let dd=dueDate(y,m,c.dueDay); if(dd<td){ const ny=m===12?y+1:y, nm=m===12?1:m+1; dd=dueDate(ny,nm,c.dueDay); } return {name:c.name,cat:catOf(c),amount:c.amount,date:dd}; })
     .sort((a,b)=>a.date.localeCompare(b.date));
   const E=calcEfficiency(30), avgDay=E.days>0?E.net/E.days:0;
   let left=Math.max(0,pool), cum=0, need=0;
+  const futInc=recIncomes(dateAddDays(td,1),dateAddDays(td,45)); let fi=0;
   q.forEach(x=>{
+    while(fi<futInc.length&&futInc[fi].date<=x.date){ left+=futInc[fi].amount; fi++; }
     x.cov=Math.min(x.amount,left); left-=x.cov; x.left=x.amount-x.cov; cum+=x.left;
     const days=Math.max(0,Math.round((new Date(x.date)-new Date(td))/864e5));
     x.days=days; x.wd=Math.max(1,Math.round(days*6/7)); x.cum=cum;
@@ -4592,7 +4602,8 @@ function payQueue(){
   });
   // ── те саме, але з урахуванням дня, коли гроші реально прийдуть ──
   const F=flowModel(st.saStart,td), SH=flowShares();
-  const availBy=D=>{ let v=-F.out-paid; for(const dt in F.inflow){ if(dt<=D){ const f=F.inflow[dt]; v+=f.cash+f.uber+f.bolt; } } return v; };
+  const recAll=recIncomes(st.saStart,dateAddDays(td,45));
+  const availBy=D=>{ let v=-F.out-paid; for(const dt in F.inflow){ if(dt<=D){ const f=F.inflow[dt]; v+=f.cash+f.uber+f.bolt; } } recAll.forEach(e=>{ if(e.date<=D) v+=e.amount; }); return v; };
   const pending={}; for(const dt in F.inflow){ if(dt>td){ const f=F.inflow[dt]; if(f.uber) pending[dt+'|uber']=(pending[dt+'|uber']||0)+f.uber; if(f.bolt) pending[dt+'|bolt']=(pending[dt+'|bolt']||0)+f.bolt; } }
   const workedToday=boltForDay(td)>0||uberForDay(td)>0||(shiftDay(td)?.km>0);
   let prevAmt=0, cumC=0, needCash=0;
@@ -4615,7 +4626,7 @@ function payQueue(){
   let resLeft=Math.max(0,P.dph+P.amort);
   q.forEach(x=>{ const sh=x.amount-x.cashCov; if(sh>0.5&&x.stCash==='bad'&&x.cov>=x.amount-0.5&&sh<=resLeft){ x.borrow=sh; x.stCash='warn'; resLeft-=sh; } });
   const lateItem=q.find(x=>x.late>300||((x.amount-x.cashCov)>300&&(!isFinite(x.perDayCash)||(x.perDayCash>x.perDay*1.15&&x.perDayCash-x.perDay>100))));
-  return {pool,paid,q,need,needCash,free:left,avgDay,P,start:st.saStart,pending,lateItem,SH};
+  return {pool,paid,q,need,needCash,free:left,avgDay,P,start:st.saStart,pending,lateItem,SH,recNext:recIncomes(dateAddDays(td,1),dateAddDays(td,35))};
 }
 function setAsideHTML(){
   const per=_saPer, td=today();
@@ -4668,7 +4679,8 @@ function setAsideHTML(){
       <div>Тримати подушку ≈ ${r10(Math.max(1000,Q.avgDay*6*Q.SH.bolt))} Kč<span>Приблизно одна тижнева виплата Bolt, і затримки не страшні.</span></div></div></div>`; }
   // очікувані надходження
   const pend=Object.keys(Q.pending).sort().map(k=>{const [d,kind]=k.split('|'); const v=Q.pending[k];
-    return `<div class="wn-it"><div class="wn-ic ${kind}">${kind==='uber'?'U':'B'}</div><div class="t"><b>${kind==='uber'?'Uber':'Bolt'} · ${d===dateAddDays(td,1)?'завтра':wday(d)+' '+dd(d)}</b></div><div class="a" style="color:${v>=0?stc.ok:stc.bad}">${v>=0?'+':'−'}${fmt(Math.abs(Math.round(v)))}</div></div>`;}).join('');
+    return `<div class="wn-it"><div class="wn-ic ${kind}">${kind==='uber'?'U':'B'}</div><div class="t"><b>${kind==='uber'?'Uber':'Bolt'} · ${d===dateAddDays(td,1)?'завтра':wday(d)+' '+dd(d)}</b></div><div class="a" style="color:${v>=0?stc.ok:stc.bad}">${v>=0?'+':'−'}${fmt(Math.abs(Math.round(v)))}</div></div>`;}).join('')
+    +(Q.recNext||[]).map(e=>`<div class="wn-it"><div class="wn-ic">${(e.name||'?').trim().charAt(0).toUpperCase()}</div><div class="t"><b>${e.name} · ${e.date===dateAddDays(td,1)?'завтра':wday(e.date)+' '+dd(e.date)}</b></div><div class="a" style="color:${stc.ok}">+${fmt(Math.round(e.amount))}</div></div>`).join('');
   return `<div class="wn-next">
       <div class="wn-k">Найближчий платіж</div>
       <div class="wn-h"><div><div class="wn-nm">${N.name}</div><div class="wn-when">${fmt(N.amount)} Kč · ${new Date(N.date+'T12:00:00').getDate()} ${MONG[+N.date.slice(5,7)-1]}</div></div>
@@ -4961,27 +4973,28 @@ function renderMoney(){
     const td=today(), mo=todayMonth(), from=dateAddDays(td,-60);
     const isExp=_moneyTab==='exp';
     const inc=(state.oneTimeIncome||[]).map(e=>({...e,k:'inc'})), exp=(state.oneTimeExpenses||[]).map(e=>({...e,k:'exp'}));
-    const incM=inc.filter(e=>e.date?.startsWith(mo)&&e.name!=='Корекція балансу').reduce((a,e)=>a+e.amount,0);
+    const recI=recIncomes(from,td).map(e=>({...e,id:'rec-'+e.id+'-'+e.date,rid:e.id,k:'inc',rec:true}));
+    const incM=inc.concat(recI).filter(e=>e.date?.startsWith(mo)&&e.name!=='Корекція балансу').reduce((a,e)=>a+e.amount,0);
     const expM=exp.filter(e=>e.date?.startsWith(mo)&&e.name!=='Корекція балансу').reduce((a,e)=>a+e.amount,0);
-    let items=[...inc,...exp].filter(e=>e.date&&e.date>=from&&(_opsF==='all'||e.k===_opsF)).sort((a,b)=>b.date.localeCompare(a.date)||String(b.id).localeCompare(String(a.id)));
+    let items=[...inc,...recI,...exp].filter(e=>e.date&&e.date>=from&&(_opsF==='all'||e.k===_opsF)).sort((a,b)=>b.date.localeCompare(a.date)||String(b.id).localeCompare(String(a.id)));
     const dl=d=>{const t=new Date(d+'T12:00:00'); const s=t.toLocaleDateString('uk-UA',{weekday:'long',day:'numeric',month:'long'}); return d===td?'Сьогодні':d===dateAddDays(td,-1)?'Вчора':s.charAt(0).toUpperCase()+s.slice(1);};
     const ico=e=>{ if(/uber|убер/i.test(e.name||'')) return '<span class="op-ic" style="background:#2a2540;color:#c7b6ff">U</span>';
       if(e.k==='inc') return '<span class="op-ic" style="background:#1d3a2e;color:#5fcf98"><svg viewBox="0 0 24 24"><path d="M12 19V5M5 12l7-7 7 7"/></svg></span>';
       const C=CATS[catOf(e)]; return `<span class="op-ic" style="background:${C.col}22;color:${C.col}"><svg viewBox="0 0 24 24"><path d="M12 5v14M19 12l-7 7-7-7"/></svg></span>`; };
-    const sub=e=>String(e.id).startsWith('uber-')?'':e.name==='Корекція балансу'?'корекція':e.k==='exp'?catName(catOf(e)):'дохід';
+    const sub=e=>e.rec?'щомісяця':String(e.id).startsWith('uber-')?'':e.name==='Корекція балансу'?'корекція':e.k==='exp'?catName(catOf(e)):'дохід';
     let html='', last='';
     items.forEach(e=>{ if(e.date!==last){ if(last) html+='</div>'; html+=`<div class="op-d">${dl(e.date)}</div><div class="pm-card">`; last=e.date; }
       const arr=e.k==='inc'?'oneTimeIncome':'oneTimeExpenses', del=e.k==='inc'?'deleteOneTimeIncome':'deleteOneTimeExpense';
       html+=`<div class="pm-it">${ico(e)}<div class="t"><b>${e.name}</b><span>${sub(e)}</span></div><div class="a" style="color:${e.k==='inc'?'#5fcf98':'#e9ebee'}">${e.k==='inc'?'+':'−'}${fmt(Math.round(e.amount))}</div>
-        <button class="pm-b" onclick="editUniItem('${arr}','${e.id}');renderMoney()" aria-label="Змінити"><svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg></button>
-        <button class="pm-b" onclick="${del}('${e.id}');renderMoney()" aria-label="Видалити"><svg viewBox="0 0 24 24"><path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13"/></svg></button></div>`; });
+        <button class="pm-b" onclick="editUniItem('${e.rec?'recurringIncome':arr}','${e.rec?e.rid:e.id}');renderMoney()" aria-label="Змінити"><svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg></button>
+        ${e.rec?'':`<button class="pm-b" onclick="${del}('${e.id}');renderMoney()" aria-label="Видалити"><svg viewBox="0 0 24 24"><path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13"/></svg></button>`}</div>`; });
     if(last) html+='</div>';
     const rec=state.recurringIncome||[];
     document.getElementById('tab-money').innerHTML=`
       <div class="pg-title">Операції${helpBtn('ops')}</div>
       ${_moneyAdd?`<div class="op-add"><div class="op-addh"><b>${isExp?'Нова витрата':'Новий дохід'}</b><button onclick="_moneyAdd=false;renderMoney()">Скасувати</button></div>${uniAddForm(isExp?'exp':'inc')}</div>`:''}
       <div class="wn-seg op-seg">${[['all','Усі'],['inc','Доходи'],['exp','Витрати']].map(x=>`<button class="${_opsF===x[0]?'on':''}" onclick="_opsF='${x[0]}';renderMoney()">${x[1]}</button>`).join('')}</div>
-      <div class="op-mini"><div><span>Доходи вручну, ${monthNameUk()}</span><b style="color:#5fcf98">+${fmt(Math.round(incM))}</b></div><div><span>Витрати, ${monthNameUk()}</span><b>${expM>0.5?'−':''}${fmt(Math.round(expM))}</b></div></div>
+      <div class="op-mini"><div><span>Доходи, ${monthNameUk()}</span><b style="color:#5fcf98">+${fmt(Math.round(incM))}</b></div><div><span>Витрати, ${monthNameUk()}</span><b>${expM>0.5?'−':''}${fmt(Math.round(expM))}</b></div></div>
       ${html||`<div class="pm-card"><div class="pm-empty">${_opsF==='exp'?'Витрат за останні 2 місяці немає. Заправку, мийку чи ремонт додайте через «+».':'Записів поки немає. Додайте через «+» у меню.'}</div></div>`}
       <div class="pm-h"><span>Постійні доходи</span><button onclick="_moneyTab='inc';_incPeriod='month';_moneyAdd=true;renderMoney();document.getElementById('content').scrollTop=0">+ Додати</button></div>
       <div class="pm-card">${rec.length?rec.map(c=>`<div class="pm-it"><div class="t"><b>${c.name}</b><span>щомісяця, ${c.dueDay||1}-го</span></div><div class="a" style="color:#5fcf98">+${fmt(c.amount)}</div>
