@@ -5424,7 +5424,8 @@ function hTileInner(id,sz,D){
   const {td,w,pay,wk,goal}=D, bal=D.rd.netActual;
   const S=sz==='S', W=sz==='W', T=sz==='T', L=sz==='L';
   if(id==='cash'){
-    return `<div class="hcol"><div><small>НА РУКАХ</small><b class="n">${bal<0?'−':''}${fmt(bal)}</b><em>Kč</em></div></div>`;
+    const C=D.rd.cash, earnedAll=C?bal+C.pendBolt+C.pendUber:bal;
+    return `<div class="hcol"><div><small>НА РУКАХ</small><b class="n">${bal<0?'−':''}${fmt(bal)}</b><em>Kč</em></div>${C&&Math.abs(earnedAll-bal)>=1?`<div><em>зароблено ${earnedAll<0?'−':''}${fmt(earnedAll)}</em></div>`:''}</div>`;
   }
   if(id==='today'){
     const pct=Math.round(td.pct||0), left=Math.max(0,goal-td.net), gross=td.boltGross+td.oneTimeInc;
