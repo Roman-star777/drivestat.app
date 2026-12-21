@@ -5009,11 +5009,11 @@ function renderMoney(){
       ${_moneyAdd?`<div class="op-add"><div class="op-addh"><b>${isExp?'Нова витрата':'Новий дохід'}</b><button onclick="_moneyAdd=false;renderMoney()">Скасувати</button></div>${uniAddForm(isExp?'exp':'inc')}</div>`:''}
       <div class="wn-seg op-seg">${[['all','Усі'],['inc','Доходи'],['exp','Витрати']].map(x=>`<button class="${_opsF===x[0]?'on':''}" onclick="_opsF='${x[0]}';renderMoney()">${x[1]}</button>`).join('')}</div>
       <div class="op-mini"><div><span>Доходи, ${monthNameUk()}</span><b style="color:#5fcf98">+${fmt(Math.round(incM))}</b></div><div><span>Витрати, ${monthNameUk()}</span><b>${expM>0.5?'−':''}${fmt(Math.round(expM))}</b></div></div>
-      ${html||`<div class="pm-card"><div class="pm-empty">${_opsF==='exp'?'Витрат за останні 2 місяці немає. Заправку, мийку чи ремонт додайте через «+».':'Записів поки немає. Додайте через «+» у меню.'}</div></div>`}
-      <div class="pm-h"><span>Постійні доходи</span><button onclick="_moneyTab='inc';_incPeriod='month';_moneyAdd=true;renderMoney();document.getElementById('content').scrollTop=0">+ Додати</button></div>
+      ${html||`<div class="pm-card"><div class="pm-empty">${_opsF==='exp'?'Витрат немає':_opsF==='inc'?'Доходів немає':'Записів немає'}</div></div>`}
+      ${_opsF==='exp'?'':`<div class="pm-h"><span>Постійні доходи</span><button onclick="_moneyTab='inc';_incPeriod='month';_moneyAdd=true;renderMoney();document.getElementById('content').scrollTop=0">+ Додати</button></div>
       <div class="pm-card">${rec.length?rec.map(c=>`<div class="pm-it"><div class="t"><b>${c.name}</b><span>щомісяця, ${c.dueDay||1}-го</span></div><div class="a" style="color:#5fcf98">+${fmt(c.amount)}</div>
         <button class="pm-b" onclick="editUniItem('recurringIncome','${c.id}');renderMoney()"><svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg></button>
-        <button class="pm-b" onclick="delRecurring('${c.id}');renderMoney()"><svg viewBox="0 0 24 24"><path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13"/></svg></button></div>`).join(''):`<div class="pm-empty">Немає. Сюди — те, що приходить щомісяця поза таксі.</div>`}</div>`;
+        <button class="pm-b" onclick="delRecurring('${c.id}');renderMoney()"><svg viewBox="0 0 24 24"><path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13"/></svg></button></div>`).join(''):`<div class="pm-empty">Немає</div>`}</div>`}`;
   }catch(err){
     document.getElementById('tab-money').innerHTML=`<div style="padding:20px;color:#FF453A;font-size:12px;">Помилка: ${err.message}</div>`;
     console.error('renderMoney error:',err);
