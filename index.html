@@ -888,6 +888,7 @@ input[type=range].ds-rng::-moz-range-thumb{width:30px;height:30px;border-radius:
 .hq-sh{width:100%;max-width:520px;max-height:78vh;overflow:auto;background:#1c2026;border-radius:24px 24px 0 0;padding:20px 22px calc(26px + env(safe-area-inset-bottom));animation:hqu .22s ease}
 .hq-sh h3{font-size:19px;font-weight:800;margin:0 0 10px;color:#e9ebee}.hq-sh p{font-size:14px;line-height:1.5;color:#a3abb6;margin:0 0 10px;font-weight:600}.hq-sh p b{color:#e9ebee}
 .hq-sh button{width:100%;margin-top:8px;padding:13px;border-radius:14px;border:0;background:#2b313a;color:#e9ebee;font:800 15px Manrope,system-ui,sans-serif}
+.hq-sh .lo-btn{background:linear-gradient(#f6c463,#e0a23c);color:#2b1c03;margin-top:16px}
 @keyframes hqf{from{opacity:0}}@keyframes hqu{from{transform:translateY(30px);opacity:.4}}
 .pm-h{display:flex;justify-content:space-between;align-items:center;margin:18px 4px 8px}
 .pm-h span{font-size:15px;font-weight:800;color:#e9ebee}
@@ -1563,7 +1564,7 @@ function obAddMonthly(){
   const a=parseInt(document.getElementById('ob-ma')?.value)||0;
   const d=parseInt(document.getElementById('ob-md')?.value)||15;
   if(!n||!a) return;
-  _obMonthly.push({id:Date.now()+'',name:n,amount:a,dueDay:d});
+  _obMonthly.push({id:Date.now()+'',name:n,amount:a,dueDay:d,since:today()});
   document.getElementById('ob-mn').value='';
   document.getElementById('ob-ma').value='';
   document.getElementById('ob-md').value='';
@@ -3803,7 +3804,7 @@ function addIncomeUni(){
   if(!n||!a){showToast(t('fillAll'));return;}
   if(_incPeriod==='month'){
     const d=parseInt(document.getElementById('uni-inc-extra')?.value)||1;
-    (state.recurringIncome=state.recurringIncome||[]).push({id:Date.now()+'',name:n,amount:a,dueDay:d});
+    (state.recurringIncome=state.recurringIncome||[]).push({id:Date.now()+'',name:n,amount:a,dueDay:d,since:today()});
   } else if(_incPeriod==='week'){
     (state.weeklyIncome=state.weeklyIncome||[]).push({id:Date.now()+'',name:n,amount:a});
   } else {
@@ -4032,15 +4033,27 @@ function uniList(kind){
 function editUniItem(arrName,id){
   const item=(state[arrName]||[]).find(x=>String(x.id)===String(id));
   if(!item) return;
-  const name=prompt('Назва',item.name); if(name===null) return;
-  const amt=prompt('Сума, Kč',item.amount); if(amt===null) return;
-  const a=parseFloat(String(amt).replace(',','.').replace(/\s/g,''));
-  if(!isNaN(a)&&a>=0) item.amount=a;
-  if(name.trim()) item.name=name.trim();
-  if(item.dueDay!==undefined){
-    const d=prompt('День місяця (1-31)',item.dueDay); if(d!==null){const n=parseInt(d); if(n>=1&&n<=31) item.dueDay=n;}
-  }
-  save(); renderProfile(); renderDash();
+  document.querySelector('.ue-bg')?.remove();
+  const el=document.createElement('div'); el.className='hq-bg ue-bg';
+  const esc=v=>String(v??'').replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;');
+  el.innerHTML=`<div class="hq-sh lo-form" onclick="event.stopPropagation()"><h3>Змінити</h3>
+    <label>Назва</label><input id="ue-n" value="${esc(item.name)}">
+    <label>Сума</label><div class="u"><input id="ue-a" inputmode="decimal" value="${esc(item.amount)}"><i>Kč</i></div>
+    ${item.dueDay!==undefined?`<label>День місяця</label><input id="ue-d" inputmode="numeric" value="${esc(item.dueDay)}">`:''}
+    ${item.date?`<label>Дата</label><input id="ue-dt" type="date" value="${esc(item.date)}">`:''}
+    <button class="lo-btn" id="ue-ok">Зберегти</button><button id="ue-x">Скасувати</button></div>`;
+  const close=()=>el.remove();
+  el.onclick=close; document.body.appendChild(el);
+  el.querySelector('#ue-x').onclick=close;
+  el.querySelector('#ue-ok').onclick=()=>{
+    const n=el.querySelector('#ue-n').value.trim(), a=parseFloat(String(el.querySelector('#ue-a').value).replace(',','.').replace(/\s/g,''));
+    if(n) item.name=n; if(!isNaN(a)&&a>=0) item.amount=a;
+    const d=el.querySelector('#ue-d'); if(d){ const v=parseInt(d.value); if(v>=1&&v<=31) item.dueDay=v; }
+    const dt=el.querySelector('#ue-dt'); if(dt&&/^\d{4}-\d\d-\d\d$/.test(dt.value)) item.date=dt.value;
+    save(); close(); try{renderProfile();}catch(e){} renderDash();
+    if(curTab==='money') renderMoney(); if(curTab==='plan') renderPlan(); if(curTab==='reports') renderReports();
+    showToast('✅ Збережено');
+  };
 }
 function monthName(){ return new Date().toLocaleDateString('uk-UA',{month:'long'}).toUpperCase(); }
 function fmtDate(d){ if(!d)return''; const p=d.split('-'); return p.length===3?`${p[2]}.${p[1]}`:d; }
@@ -4248,7 +4261,7 @@ function addRecurring(){
   const d=parseInt(document.getElementById('ri-day')?.value)||1;
   if(!n||!a){showToast(t('fillAll'));return;}
   if(!state.recurringIncome)state.recurringIncome=[];
-  state.recurringIncome.push({id:Date.now()+'',name:n,amount:a,dueDay:d});
+  state.recurringIncome.push({id:Date.now()+'',name:n,amount:a,dueDay:d,since:today()});
   save();showToast(t('added'));renderProfile();
 }
 function toggleRollover(v){
@@ -4567,9 +4580,10 @@ function flowShares(){
   const t=cash+uber+bolt; return t>0?{cash:cash/t,uber:uber/t,bolt:bolt/t}:{cash:0,uber:0,bolt:1};
 }
 // щомісячні доходи (recurringIncome) як події з датами в проміжку [from,to]
+function recSince(r){ if(r.since) return r.since; const n=+r.id; return n>1e12&&n<4e12?new Date(n).toLocaleDateString('sv-SE',{timeZone:'Europe/Prague'}):''; }
 function recIncomes(from,to){ const out=[]; if(!from||!to||from>to) return out;
   let y=+from.slice(0,4), m=+from.slice(5,7); const ey=+to.slice(0,4), em=+to.slice(5,7);
-  while(y<ey||(y===ey&&m<=em)){ (state.recurringIncome||[]).forEach(r=>{ if(!(r.amount>0)) return; const d=dueDate(y,m,r.dueDay||1); if(d>=from&&d<=to) out.push({date:d,amount:+r.amount,name:r.name,id:r.id}); }); m++; if(m>12){m=1;y++;} }
+  while(y<ey||(y===ey&&m<=em)){ (state.recurringIncome||[]).forEach(r=>{ if(!(r.amount>0)) return; const d=dueDate(y,m,r.dueDay||1); if(d>=from&&d<=to&&d>=recSince(r)) out.push({date:d,amount:+r.amount,name:r.name,id:r.id}); }); m++; if(m>12){m=1;y++;} }
   return out.sort((a,b)=>a.date.localeCompare(b.date)); }
 function payQueue(){
   const st=saCfg(), td=today();
