@@ -568,6 +568,8 @@ nav{bottom:12px;width:calc(100% - 24px);max-width:406px;padding:8px;border-radiu
 .ds-inset{background:rgba(0,0,0,.27);box-shadow:inset 0 2px 6px rgba(0,0,0,.35),0 1px 0 rgba(255,255,255,.04);border-radius:16px}
 .ds-bar{height:12px;border-radius:99px;background:rgba(0,0,0,.4);box-shadow:inset 0 2px 4px rgba(0,0,0,.5);overflow:hidden}
 .ds-bar i{display:block;height:100%;border-radius:99px;box-shadow:0 0 12px rgba(243,179,74,.5),inset 0 1px 0 rgba(255,255,255,.35)}
+.ds-bar2{display:flex}.ds-bar2 i:not(:last-child){border-radius:99px 0 0 99px}.ds-bar2 i+i{border-radius:0 99px 99px 0;margin-left:2px}
+.ds-bar2 i.oth{background:linear-gradient(90deg,#3fae8a,#7fe0b8);box-shadow:0 0 12px rgba(95,207,152,.45),inset 0 1px 0 rgba(255,255,255,.35)}
 .ds-pill{display:inline-flex;align-items:center;gap:6px;padding:7px 12px;border-radius:99px;font-size:12px;font-weight:800;white-space:nowrap}
 .ds-pill.ok{color:#2a1c00;background:linear-gradient(180deg,#ffd582,#d9962c);box-shadow:0 3px 0 #8a5a10,0 8px 14px -4px rgba(243,179,74,.4)}
 .ds-pill.warn{color:#2a1d00;background:linear-gradient(180deg,#ffd873,#ffb93b);box-shadow:0 3px 0 #b97f12,0 8px 14px -4px rgba(255,185,59,.45)}
@@ -5321,19 +5323,27 @@ function goalCardHTML(m){
   let perDay=remaining/Math.max(1,dLeft); try{ perDay=Math.round(Math.max(0,payQueue().need)/10)*10; }catch(e){}
   const done=remaining<=0, noCosts=need<=0;
   const grad=(done||cov>=60)?'linear-gradient(90deg,#d9962c,#ffd582)':'linear-gradient(90deg,#ffb93b,#ffd873)';
+  // частка не з таксі: щомісячні доходи, разові доходи (крім Uber і корекцій), перенесений залишок
+  const mo=todayMonth();
+  const otherInc=(state.recurringIncome||[]).reduce((a,e)=>a+(+e.amount||0),0)
+    +(state.oneTimeIncome||[]).filter(e=>e.date?.startsWith(mo)&&e.name!=='Корекція балансу'&&!/uber|убер/i.test(e.name||'')&&!String(e.id).startsWith('uber-')).reduce((a,e)=>a+e.amount,0)
+    +((state.settings.rolloverEnabled)?(state.rolloverBalance||0):0);
+  const barHTML=full=>{ const tot=full?Math.max(earned,1):Math.max(need,1), o=Math.max(0,Math.min(otherInc,earned));
+    const tW=Math.max(0,Math.min(100,(earned-o)/tot*100)), oW=Math.max(0,Math.min(100-tW,o/tot*100));
+    return `<div class="ds-bar ds-bar2">${tW>0.5?`<i style="width:${tW.toFixed(1)}%;background:${grad}"></i>`:''}${oW>0.5?`<i class="oth" style="width:${oW.toFixed(1)}%"></i>`:''}</div>`; };
   if(noCosts||done){
     return `<div class="ds-card ds-goal hero2">
       <div class="q"><span>${noCosts?'Витрат на місяць ще немає':'Місяць покрито — чистий залишок'}</span></div>
       <div class="big" style="color:var(--mint)">${fmt(Math.max(0,m.net))}<small>Kč чисті</small></div>
       <div class="ln">≈ <b style="color:var(--mint)">${fmt(toGross(Math.max(0,m.net)))} Kč</b> брутто · покриття витрат <b>${Math.round(cov)}%</b></div>
-      <div class="ds-bar"><i style="width:100%;background:${grad}"></i></div></div>`;
+      ${barHTML(true)}</div>`;
   }
   return `<div class="ds-card ds-goal hero2">
     <div class="q"><span>Залишилось заробити за ${monthNameUk()}</span><span style="color:var(--ds-t3)">${dLeft} дн.</span></div>
     <div class="big" style="color:var(--gold)">${fmt(remaining)}<small>Kč чисті</small></div>
     <div class="ln" style="margin-bottom:12px"><b style="color:var(--mint);font-size:16px">≈ ${fmt(toGross(remaining))} Kč брутто</b></div>
     <div class="ds-inset" style="padding:10px 14px;display:flex;justify-content:space-between;gap:10px;font-size:13px;font-weight:700;color:var(--ds-t2);margin-bottom:12px"><span>На день</span><span><b style="color:var(--gold)">${fmt(perDay)}</b> чисті · <b style="color:var(--mint)">${fmt(toGross(perDay))}</b> брутто</span></div>
-    <div class="ds-bar"><i style="width:${cov.toFixed(0)}%;background:${grad}"></i></div>
+    ${barHTML(false)}
     <div class="legend"><span>Заробив чистими <b>${fmt(earned)}</b></span><span>Платежі <b>${fmt(need)}</b> · покрито ${Math.round(cov)}%</span></div>
   </div>`;
 }
