@@ -903,6 +903,10 @@ input[type=range].ds-rng::-moz-range-thumb{width:30px;height:30px;border-radius:
 .pm-b svg{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .pm-tot{display:flex;justify-content:space-between;padding:13px 0 12px;border-top:1px solid #2f353e;font-size:13.5px;font-weight:700;color:#a3abb6}.pm-tot b{color:#e9ebee}
 .pm-empty{padding:18px 2px;font-size:13.5px;color:#8d96a3;font-weight:600;line-height:1.45}
+.sh-seg{display:flex;margin:0 0 10px}.sh-seg button{flex:1}.sh-seg button,.sh-seg .sh-dl{font-size:12.5px}
+.sh-dl{position:relative;flex:1;display:flex;align-items:center;justify-content:center;border-radius:10px;font-weight:800;color:#8d96a3;cursor:pointer}.sh-dl.on{background:#2b313a;color:#e9ebee}.sh-dl input{position:absolute;inset:0;opacity:0;width:100%;height:100%;border:0;padding:0}
+.sh-info{display:flex;justify-content:space-between;gap:10px;font-size:13px;font-weight:700;color:var(--ds-t3);margin:0 2px 10px}.sh-info b{color:var(--gold)}
+.sh-miss{display:block;width:100%;margin-top:12px;padding:10px;border-radius:12px;border:1px solid rgba(243,179,74,.3);background:rgba(243,179,74,.08);color:#f3b34a;font:800 13px Manrope,system-ui,sans-serif;cursor:pointer}
 .pt-tabs{display:flex;gap:4px;background:#13161b;border-radius:14px;padding:4px;margin:0 0 14px}
 .pt-tabs button{flex:1;border:0;background:transparent;color:#8d96a3;font:800 14px Manrope,system-ui,sans-serif;padding:10px 0;border-radius:11px;cursor:pointer}
 .pt-tabs button.on{background:#2b313a;color:#e9ebee}.pt-tabs i{font-style:normal;font-size:11px;background:#3a414c;border-radius:8px;padding:1px 6px;margin-left:4px;vertical-align:1px}
@@ -5143,19 +5147,21 @@ function shiftCardHTML(){
         <div style="flex:1;min-width:0"><div style="font-size:15px;font-weight:800">Зміна сьогодні</div>
         <div style="font-size:12px;color:var(--ds-t3);font-weight:600;margin-top:2px">${t0?`${fmt(t0.km)} км${fmtDH(today())?` · ${fmtDH(today())}`:''}${uberForDay(today())?` · Uber ${fmt(uberForDay(today()))} Kč`:''}`:'Запиши км і години — порахую Kč на км'}</div></div>
         <button class="ds-btn" onclick="${t0?`editShift('${today()}')`:'toggleShift()'}">${t0?'Змінити':'Записати'}</button>
-      </div></div>`;
+      </div>${(()=>{const y=dateAddDays(today(),-1), Ly=shiftDay(y); return (boltForDay(y)>0||uberForDay(y)>0)&&!(Ly&&Ly.km>0)?`<button class="sh-miss" onclick="editShift('${y}')">Вчора без км · Дописати</button>`:'';})()}</div>`;
   }
   const bolt=boltForDay(d), sp=boltSpan(d), hv=L?.hours||sp?.h||'';
   return `<div class="ds-card ds-pad" style="margin-bottom:14px">
     <div style="font-size:15px;font-weight:800;margin-bottom:12px">🛣️ Запис зміни</div>
-    <input class="add-inp" id="sh-date" type="date" value="${d}" style="width:100%;margin-bottom:10px" onchange="_shiftDate=this.value;renderAll()">
+    ${(()=>{const t=today(), y=dateAddDays(t,-1), y2=dateAddDays(t,-2), other=d!==t&&d!==y&&d!==y2;
+      const ch=(v,l)=>`<button class="${d===v?'on':''}" onclick="_shiftDate='${v}';renderAll()">${l}</button>`;
+      return `<div class="wn-seg sh-seg">${ch(t,'Сьогодні')}${ch(y,'Вчора')}${ch(y2,'Позавчора')}<label class="sh-dl ${other?'on':''}">${other?(+d.slice(8))+'.'+d.slice(5,7):'Дата'}<input id="sh-date" type="date" value="${d}" max="${t}" onchange="if(this.value){_shiftDate=this.value;renderAll()}"></label></div>`;})()}
+    <div class="sh-info"><span>Bolt <b>${fmt(bolt)} Kč</b></span>${sp?`<span>${sp.from}–${sp.to}</span>`:'<span>поїздок Bolt немає</span>'}</div>
     <div style="display:flex;gap:9px;margin-bottom:10px">
       <input class="add-inp" id="sh-km" type="number" inputmode="decimal" placeholder="Км за день (всього)" value="${L?.km||''}" style="flex:1">
       <input class="add-inp" id="sh-h" type="number" inputmode="decimal" placeholder="Годин" value="${hv}" style="width:96px">
     </div>
-    ${sp?`<div style="font-size:11.5px;color:var(--gold);font-weight:700;margin:-4px 0 10px">⏱ Години з Bolt: ${sp.from}–${sp.to} ≈ ${sp.h} год. Якщо був онлайн довше (Uber, очікування) — виправ.</div>`:''}
     <input class="add-inp" id="sh-u" type="number" inputmode="decimal" placeholder="Дохід з Uber за день, Kč (якщо був)" value="${uberForDay(d)||''}" style="width:100%;margin-bottom:10px">
-    <div style="font-size:11.5px;line-height:1.45;color:var(--ds-t3);font-weight:600;margin-bottom:12px">Км — усі проїхані за день, разом з дорогою без пасажира. Дохід Bolt підтягується сам (за цей день: ${fmt(bolt)} Kč), вводь лише суму з Uber.${hasFuel?'':'<br><b style="color:var(--gold)">Увага:</b> у Профіль → Авто не вказані розхід і ціна пального, тому пальне поки рахується як 0.'}</div>
+    <div style="height:4px"></div>
     <div style="display:flex;gap:9px"><button class="ds-btn" style="flex:1" onclick="saveShift()">Зберегти</button><button class="ds-btn ghost" onclick="toggleShift()">Скасувати</button></div>
   </div>`;
 }
@@ -5452,9 +5458,11 @@ function hTileInner(id,sz,D){
   if(id==='shift'){
     const L0=shiftDay(today()), ub=uberForDay(today());
     const line=L0?`${fmt(L0.km)} км${fmtDH(today())?` · ${fmtDH(today())}`:''}${ub?` · Uber ${fmt(ub)}`:''}`:'';
-    if(S) return `<div class="hcol"><div><small>ЗМІНА</small><b class="n" style="font-size:20px;margin-top:8px">${L0?fmt(L0.km)+' км':'Записати'}</b></div><em>${L0?'запис є · ✎':'+ зміна'}</em></div>`;
-    if(W) return `<div class="hrow"><div style="min-width:0"><small>ЗМІНА СЬОГОДНІ</small><em style="margin-top:6px;font-size:13px;color:#fff">${line}</em></div><span class="hpill">${L0?'Змінити':'Записати'}</span></div>`;
-    return `<div class="hcol"><div><small>ЗМІНА СЬОГОДНІ</small><em style="margin-top:8px;font-size:13px;color:#fff">${line}</em></div><div><span class="hpill">${L0?'Змінити':'Записати'}</span></div></div>`;
+    const yd=dateAddDays(today(),-1), Ly=shiftDay(yd), miss=(boltForDay(yd)>0||uberForDay(yd)>0)&&!(Ly&&Ly.km>0);
+    const missB=miss?`<span class="hpill" style="background:rgba(243,179,74,.15);color:#f3b34a;margin-right:6px" onclick="event.stopPropagation();editShift('${yd}')">Вчора без км</span>`:'';
+    if(S) return `<div class="hcol"><div><small>ЗМІНА</small><b class="n" style="font-size:20px;margin-top:8px">${L0?fmt(L0.km)+' км':'Записати'}</b></div><em${miss?` style="color:#f3b34a" onclick="event.stopPropagation();editShift('${yd}')"`:''}>${miss?'вчора без км':L0?'запис є · ✎':'+ зміна'}</em></div>`;
+    if(W) return `<div class="hrow"><div style="min-width:0"><small>ЗМІНА СЬОГОДНІ</small><em style="margin-top:6px;font-size:13px;color:#fff">${line}</em></div><div style="display:flex;flex:none">${missB}<span class="hpill">${L0?'Змінити':'Записати'}</span></div></div>`;
+    return `<div class="hcol"><div><small>ЗМІНА СЬОГОДНІ</small><em style="margin-top:8px;font-size:13px;color:#fff">${line}</em></div><div>${missB}<span class="hpill">${L0?'Змінити':'Записати'}</span></div></div>`;
   }
   if(id==='eff'){
     const E=calcEfficiency(30);
